@@ -63,4 +63,14 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    @Query("SELECT t.category.id, COUNT(t), COALESCE(SUM(t.amount), 0) " +
+           "FROM Transaction t " +
+           "WHERE t.user.id = :userId AND t.transactionDate BETWEEN :startDate AND :endDate " +
+           "GROUP BY t.category.id")
+    List<Object[]> countAndSumByUserIdAndDateRange(
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 }

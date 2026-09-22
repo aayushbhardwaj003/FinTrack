@@ -119,7 +119,7 @@
           <input type="date" id="filter-end-date" class="form-control form-control-sm">
         </div>
 
-        <!-- Action buttons: Filter & Reset -->
+        <!-- Action buttons: Reset -->
         <div class="col-md-1 d-flex gap-1">
           <button type="button" id="btn-reset-filters" class="btn btn-outline-secondary btn-sm w-100" title="Reset Filters">
             <i class="bi bi-arrow-counterclockwise"></i>
@@ -127,19 +127,47 @@
         </div>
       </form>
 
-      <!-- Sorting Bar -->
+      <!-- Sorting & View Controls -->
       <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top flex-wrap gap-2">
         <div class="small text-muted" id="filter-stats-text">
           Showing transactions
         </div>
-        <div class="d-flex align-items-center gap-2">
-          <label class="small text-muted fw-semibold mb-0">Sort By:</label>
-          <select id="sort-by" class="form-select form-select-sm" style="width: auto;">
-            <option value="transactionDate-desc">Date (Newest first)</option>
-            <option value="transactionDate-asc">Date (Oldest first)</option>
-            <option value="amount-desc">Amount (Highest first)</option>
-            <option value="amount-asc">Amount (Lowest first)</option>
-          </select>
+        <div class="d-flex align-items-center gap-3">
+          <div class="d-flex align-items-center gap-2">
+            <label class="small text-muted fw-semibold mb-0">Page Size:</label>
+            <select id="page-size-select" class="form-select form-select-sm" style="width: auto;">
+              <option value="10" selected>10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <label class="small text-muted fw-semibold mb-0">Sort By:</label>
+            <select id="sort-by" class="form-select form-select-sm" style="width: auto;">
+              <option value="transactionDate-desc">Date (Newest first)</option>
+              <option value="transactionDate-asc">Date (Oldest first)</option>
+              <option value="amount-desc">Amount (Highest first)</option>
+              <option value="amount-asc">Amount (Lowest first)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic Filter Summary Bar -->
+    <div class="card-fintrack p-3 mb-4 bg-white border">
+      <div class="row g-3 text-center align-items-center">
+        <div class="col-md-4 border-end-md">
+          <span class="small text-muted fw-semibold text-uppercase d-block">Filtered Income</span>
+          <h5 class="fw-bold text-success mb-0 mt-1" id="summary-filtered-income">₹0.00</h5>
+        </div>
+        <div class="col-md-4 border-end-md">
+          <span class="small text-muted fw-semibold text-uppercase d-block">Filtered Expenses</span>
+          <h5 class="fw-bold text-danger mb-0 mt-1" id="summary-filtered-expenses">₹0.00</h5>
+        </div>
+        <div class="col-md-4">
+          <span class="small text-muted fw-semibold text-uppercase d-block">Net Balance</span>
+          <h5 class="fw-bold text-primary mb-0 mt-1" id="summary-filtered-net">₹0.00</h5>
         </div>
       </div>
     </div>
@@ -167,6 +195,18 @@
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- Server-Side Pagination Bar -->
+      <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top flex-wrap gap-2" id="pagination-wrapper">
+        <div class="small text-muted" id="pagination-info">
+          Showing 0 of 0 transactions
+        </div>
+        <nav aria-label="Transactions Pagination">
+          <ul class="pagination pagination-sm mb-0" id="pagination-controls">
+            <!-- Rendered dynamically -->
+          </ul>
+        </nav>
       </div>
     </div>
   </main>
@@ -243,38 +283,46 @@
     </div>
   </div>
 
-  <!-- View Details Modal -->
+  <!-- Professional View Details Modal -->
   <div class="modal fade" id="viewDetailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow-lg">
         <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold">Transaction Details</h5>
+          <h5 class="modal-title fw-bold">
+            <i class="bi bi-receipt me-2 text-primary"></i>Transaction Details
+          </h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
-        <div class="modal-body">
-          <div class="text-center py-3 mb-3 border-bottom">
+        <div class="modal-body p-4">
+          <div class="text-center py-3 mb-4 rounded bg-light border">
             <span class="badge mb-2" id="detail-badge"></span>
             <h2 class="fw-bold mb-0" id="detail-amount"></h2>
           </div>
-          <dl class="row mb-0">
-            <dt class="col-sm-4 text-muted small">Transaction ID:</dt>
-            <dd class="col-sm-8 fw-semibold" id="detail-id"></dd>
-
-            <dt class="col-sm-4 text-muted small">Category:</dt>
-            <dd class="col-sm-8" id="detail-category"></dd>
-
-            <dt class="col-sm-4 text-muted small">Date:</dt>
-            <dd class="col-sm-8" id="detail-date"></dd>
-
-            <dt class="col-sm-4 text-muted small">Description:</dt>
-            <dd class="col-sm-8" id="detail-description"></dd>
-
-            <dt class="col-sm-4 text-muted small">Created At:</dt>
-            <dd class="col-sm-8 text-muted small" id="detail-created-at"></dd>
-          </dl>
+          <div class="list-group list-group-flush border rounded">
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+              <span class="text-muted small">Reference ID</span>
+              <span class="fw-semibold text-dark small" id="detail-id"></span>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+              <span class="text-muted small">Category</span>
+              <span class="fw-semibold text-dark" id="detail-category"></span>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+              <span class="text-muted small">Transaction Date</span>
+              <span class="fw-semibold text-dark" id="detail-date"></span>
+            </div>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+              <span class="text-muted small">Recorded Timestamp</span>
+              <span class="text-muted small" id="detail-created-at"></span>
+            </div>
+            <div class="list-group-item py-2">
+              <span class="text-muted small d-block mb-1">Description</span>
+              <span class="text-dark small" id="detail-description"></span>
+            </div>
+          </div>
         </div>
         <div class="modal-footer border-top">
-          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">Close</button>
         </div>
       </div>
     </div>

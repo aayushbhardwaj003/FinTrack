@@ -74,31 +74,71 @@ async function loadBudgets() {
 function renderBudgets(budgets) {
   const container = document.getElementById('budgets-grid-container');
 
-  // Update Summary numbers
+  // Calculate Overview Stats
   let totalBudget = 0;
   let totalSpent = 0;
+  let attentionCount = 0;
+  let exceededCount = 0;
 
   budgets.forEach(b => {
     totalBudget += Number(b.amount || 0);
     totalSpent += Number(b.spent || 0);
+    if (b.status === 'EXCEEDED') {
+      exceededCount++;
+      attentionCount++;
+    } else if (b.status === 'CRITICAL' || b.status === 'WARNING') {
+      attentionCount++;
+    }
   });
 
   const totalRemaining = totalBudget - totalSpent;
+  const overallUtilization = totalBudget > 0
+    ? ((totalSpent / totalBudget) * 100).toFixed(1)
+    : 0;
 
+  // Update Overview cards
   document.getElementById('total-budgeted-amount').textContent = formatCurrency(totalBudget);
   document.getElementById('total-spent-amount').textContent = formatCurrency(totalSpent);
+
   const remElem = document.getElementById('total-remaining-amount');
   remElem.textContent = formatCurrency(totalRemaining);
   remElem.className = totalRemaining < 0 ? 'fw-bold text-danger mt-1 mb-0' : 'fw-bold text-success mt-1 mb-0';
 
+  // Overall Utilization Card (Requirement 9)
+  const utilBadge = document.getElementById('overall-utilization-badge');
+  if (utilBadge) utilBadge.textContent = `${overallUtilization}%`;
+
+  const utilBar = document.getElementById('overall-utilization-bar');
+  if (utilBar) {
+    const clampedOverall = Math.min(Number(overallUtilization), 100);
+    utilBar.style.width = `${clampedOverall}%`;
+    utilBar.className = 'progress-bar';
+    if (overallUtilization > 100) {
+      utilBar.classList.add('bg-danger');
+    } else if (overallUtilization > 90) {
+      utilBar.classList.add('bg-warning');
+    } else if (overallUtilization >= 75) {
+      utilBar.classList.add('bg-warning');
+    } else {
+      utilBar.classList.add('bg-success');
+    }
+  }
+
+  const attElem = document.getElementById('stat-attention-count');
+  if (attElem) attElem.innerHTML = `<i class="bi bi-exclamation-circle me-1 text-warning"></i> Attention: ${attentionCount}`;
+
+  const excElem = document.getElementById('stat-exceeded-count');
+  if (excElem) excElem.innerHTML = `<i class="bi bi-x-octagon-fill me-1"></i> Exceeded: ${exceededCount}`;
+
+  // Empty state
   if (budgets.length === 0) {
     container.innerHTML = `
       <div class="col-12 text-center text-muted py-5">
         <i class="bi bi-wallet2 fs-2 opacity-50 d-block mb-2"></i>
-        <h5 class="fw-semibold">No Budgets Created</h5>
+        <h5 class="fw-semibold">No Budgets Created for this Period</h5>
         <p class="small text-muted mb-3">You have not configured any category budgets for this month.</p>
         <button class="btn btn-outline-primary btn-sm" onclick="openAddBudgetModal()">
-          <i class="bi bi-plus-lg me-1"></i> Create First Budget
+          <i class="bi bi-plus-lg me-1"></i> Create Monthly Budget
         </button>
       </div>
     `;
@@ -124,57 +164,76 @@ function renderBudgets(budgets) {
       statusText = 'Exceeded';
     }
 
+    // Progress bar strictly capped at 100% (Requirement 8)
     const clampedPercent = Math.min(b.utilization, 100);
+
+    // Overflow callout when spent > amount
+    const overflowCallout = b.status === 'EXCEEDED' && b.exceededAmount > 0
+      ? `<div class="alert alert-danger py-1 px-2 mt-2 mb-0 small d-flex align-items-center justify-content-between border-danger-subtle">
+           <span class="d-flex align-items-center gap-1">
+             <i class="bi bi-exclamation-octagon-fill text-danger"></i>
+             <span>Exceeded by:</span>
+           </span>
+           <strong class="text-danger">${formatCurrency(b.exceededAmount)}</strong>
+         </div>`
+      : '';
 
     return `
       <div class="col-md-6 col-lg-4">
-        <div class="card-fintrack p-3 h-100 position-relative">
-          <div class="d-flex justify-content-between align-items-start mb-2">
-            <div>
-              <h6 class="fw-bold text-dark mb-0">${escapeHtml(b.categoryName)}</h6>
-              <span class="badge ${statusBadge} mt-1">${statusText} (${b.utilization}%)</span>
+        <div class="card-fintrack p-3 h-100 position-relative d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <h6 class="fw-bold text-dark mb-0">${escapeHtml(b.categoryName)}</h6>
+                <div class="d-flex align-items-center gap-2 mt-1">
+                  <span class="badge ${statusBadge}">${statusText}</span>
+                  <span class="small text-muted fw-semibold">${b.utilization}% used</span>
+                </div>
+              </div>
+              <div class="dropdown">
+                <button class="btn btn-link text-muted p-0" type="button" data-bs-toggle="dropdown">
+                  <i class="bi bi-three-dots-vertical"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                  <li>
+                    <button class="dropdown-item small" onclick="openEditBudgetModal(${b.id})">
+                      <i class="bi bi-pencil me-2 text-primary"></i> Edit Limit
+                    </button>
+                  </li>
+                  <li>
+                    <button class="dropdown-item small text-danger" onclick="openDeleteBudgetModal(${b.id})">
+                      <i class="bi bi-trash me-2"></i> Delete
+                    </button>
+                  </li>
+                </ul>
+              </div>
             </div>
-            <div class="dropdown">
-              <button class="btn btn-link text-muted p-0" type="button" data-bs-toggle="dropdown">
-                <i class="bi bi-three-dots-vertical"></i>
-              </button>
-              <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
-                <li>
-                  <button class="dropdown-item small" onclick="openEditBudgetModal(${b.id})">
-                    <i class="bi bi-pencil me-2 text-primary"></i> Edit Limit
-                  </button>
-                </li>
-                <li>
-                  <button class="dropdown-item small text-danger" onclick="openDeleteBudgetModal(${b.id})">
-                    <i class="bi bi-trash me-2"></i> Delete
-                  </button>
-                </li>
-              </ul>
+
+            <!-- Progress bar capped at 100% -->
+            <div class="progress ${progressClass} my-3" style="height: 10px;">
+              <div class="progress-bar" role="progressbar" style="width: ${clampedPercent}%"
+                   aria-valuenow="${clampedPercent}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+
+            <div class="row g-2 pt-1 border-top small">
+              <div class="col-4">
+                <span class="text-muted d-block">Budget</span>
+                <strong class="text-dark">${formatCurrency(b.amount)}</strong>
+              </div>
+              <div class="col-4 text-center">
+                <span class="text-muted d-block">Spent</span>
+                <strong class="${b.spent > b.amount ? 'text-danger fw-bold' : 'text-dark'}">${formatCurrency(b.spent)}</strong>
+              </div>
+              <div class="col-4 text-end">
+                <span class="text-muted d-block">Remaining</span>
+                <strong class="${b.remaining < 0 ? 'text-danger' : 'text-success'}">
+                  ${formatCurrency(b.remaining)}
+                </strong>
+              </div>
             </div>
           </div>
 
-          <!-- Progress bar with threshold color -->
-          <div class="progress ${progressClass} my-3" style="height: 10px;">
-            <div class="progress-bar" role="progressbar" style="width: ${clampedPercent}%"
-                 aria-valuenow="${clampedPercent}" aria-valuemin="0" aria-valuemax="100"></div>
-          </div>
-
-          <div class="row g-2 pt-1 border-top small">
-            <div class="col-4">
-              <span class="text-muted d-block">Budget</span>
-              <strong class="text-dark">${formatCurrency(b.amount)}</strong>
-            </div>
-            <div class="col-4 text-center">
-              <span class="text-muted d-block">Spent</span>
-              <strong class="text-danger">${formatCurrency(b.spent)}</strong>
-            </div>
-            <div class="col-4 text-end">
-              <span class="text-muted d-block">Remaining</span>
-              <strong class="${b.remaining < 0 ? 'text-danger' : 'text-success'}">
-                ${formatCurrency(b.remaining)}
-              </strong>
-            </div>
-          </div>
+          ${overflowCallout}
         </div>
       </div>
     `;

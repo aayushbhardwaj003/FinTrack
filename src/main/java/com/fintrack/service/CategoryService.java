@@ -15,7 +15,12 @@ import com.fintrack.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -38,15 +43,46 @@ public class CategoryService {
     }
 
     @Transactional(readOnly = true)
-    public List<CategoryResponse> getCategories(Long userId, CategoryType type) {
+    public List<CategoryResponse> getCategories(Long userId, CategoryType type, Integer month, Integer year) {
         List<Category> categories;
         if (type != null) {
             categories = categoryRepository.findAllAvailableForUserAndType(userId, type);
         } else {
             categories = categoryRepository.findAllAvailableForUser(userId);
         }
+
+        // Determine date range for transaction count and total amount statistics
+        int targetMonth = (month != null) ? month : LocalDate.now().getMonthValue();
+        int targetYear = (year != null) ? year : LocalDate.now().getYear();
+        YearMonth ym = YearMonth.of(targetYear, targetMonth);
+        LocalDate startDate = ym.atDay(1);
+        LocalDate endDate = ym.atEndOfMonth();
+
+        List<Object[]> rawStats = transactionRepository.countAndSumByUserIdAndDateRange(userId, startDate, endDate);
+        Map<Long, Object[]> statsMap = new HashMap<>();
+        for (Object[] row : rawStats) {
+            Long catId = ((Number) row[0]).longValue();
+            statsMap.put(catId, row);
+        }
+
         return categories.stream()
-                .map(CategoryResponse::fromEntity)
+                .map(cat -> {
+                    long count = 0;
+                    BigDecimal sum = BigDecimal.ZERO;
+                    if (statsMap.containsKey(cat.getId())) {
+                        Object[] row = statsMap.get(cat.getId());
+                        count = ((Number) row[1]).longValue();
+                        sum = (BigDecimal) row[2];
+                    }
+                    return new CategoryResponse(
+                            cat.getId(),
+                            cat.getName(),
+                            cat.getType(),
+                            cat.isDefault(),
+                            count,
+                            sum
+                    );
+                })
                 .collect(Collectors.toList());
     }
 
@@ -74,6 +110,39 @@ public class CategoryService {
     }
 
     @Transactional
+    public CategoryResponse updateCategory(Long userId, Long categoryId, CategoryRequest request) {
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + categoryId));
+
+        if (category.isDefault()) {
+            throw new BadRequestException("Default system categories cannot be modified");
+        }
+
+        if (category.getUser() == null || !category.getUser().getId().equals(userId)) {
+            throw new BadRequestException("You are not authorized to modify this category");
+        }
+
+        String trimmedName = request.getName().trim();
+
+        // Verify duplicate name not present in defaults or other custom categories of this user
+        boolean existsInDefaults = categoryRepository.existsByNameIgnoreCaseAndTypeAndUserIsNull(trimmedName, request.getType());
+        boolean existsInUser = categoryRepository.existsByNameIgnoreCaseAndTypeAndUserIdAndIdNot(
+                trimmedName, request.getType(), userId, categoryId);
+
+        if (existsInDefaults || existsInUser) {
+            throw new DuplicateResourceException(
+                    "A category with name '" + trimmedName + "' and type '" + request.getType() + "' already exists"
+            );
+        }
+
+        category.setName(trimmedName);
+        category.setType(request.getType());
+
+        Category updated = categoryRepository.save(category);
+        return CategoryResponse.fromEntity(updated);
+    }
+
+    @Transactional
     public void deleteCategory(Long userId, Long categoryId) {
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + categoryId));
@@ -82,7 +151,7 @@ public class CategoryService {
             throw new BadRequestException("Default system categories cannot be deleted");
         }
 
-        if (!category.getUser().getId().equals(userId)) {
+        if (category.getUser() == null || !category.getUser().getId().equals(userId)) {
             throw new BadRequestException("You are not authorized to delete this category");
         }
 

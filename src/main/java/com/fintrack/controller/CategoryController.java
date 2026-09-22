@@ -27,8 +27,10 @@ public class CategoryController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> getCategories(
             @RequestParam(required = false) CategoryType type,
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer year,
             @AuthenticationPrincipal UserPrincipal principal) {
-        List<CategoryResponse> categories = categoryService.getCategories(principal.getId(), type);
+        List<CategoryResponse> categories = categoryService.getCategories(principal.getId(), type, month, year);
         return ResponseEntity.ok(ApiResponse.success("Categories retrieved successfully", categories));
     }
 
@@ -41,6 +43,15 @@ public class CategoryController {
                 ApiResponse.success("Category created successfully", created),
                 HttpStatus.CREATED
         );
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<CategoryResponse>> updateCategory(
+            @PathVariable Long id,
+            @Valid @RequestBody CategoryRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        CategoryResponse updated = categoryService.updateCategory(principal.getId(), id, request);
+        return ResponseEntity.ok(ApiResponse.success("Category updated successfully", updated));
     }
 
     @DeleteMapping("/{id}")

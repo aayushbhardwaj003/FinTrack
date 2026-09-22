@@ -1,5 +1,5 @@
 /**
- * FinTrack Authentication Helper
+ * FinTrack Authentication & User Session Helper
  */
 
 const Auth = {
@@ -57,16 +57,38 @@ const Auth = {
     window.location.href = 'login.html?logout=true';
   },
 
-  initNavbar() {
-    const user = API.getUser();
+  async initNavbar() {
+    let user = API.getUser();
     const userDisplay = document.getElementById('navbar-user-display');
-    if (userDisplay && user) {
-      userDisplay.innerHTML = `
-        <div class="user-badge">
-          <i class="bi bi-person-circle text-primary"></i>
-          <span>${escapeHtml(user.name)}</span>
-        </div>
-      `;
+
+    const renderBadge = (userData) => {
+      if (userDisplay && userData) {
+        userDisplay.innerHTML = `
+          <div class="user-badge d-flex align-items-center gap-2 bg-light px-3 py-1 rounded-pill border">
+            <i class="bi bi-person-circle text-primary fs-5"></i>
+            <span class="fw-semibold text-dark small">${escapeHtml(userData.name || 'User')}</span>
+          </div>
+        `;
+      }
+    };
+
+    if (user) {
+      renderBadge(user);
+    }
+
+    if (this.isAuthenticated()) {
+      try {
+        const res = await API.get('/auth/me');
+        if (res && res.data) {
+          user = res.data;
+          API.setUser(user);
+          renderBadge(user);
+        }
+      } catch (err) {
+        if (err.status === 401) {
+          this.logout();
+        }
+      }
     }
 
     const logoutBtn = document.getElementById('navbar-logout-btn');
@@ -80,6 +102,5 @@ const Auth = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  // If navbar exists on the page, initialize user badge
   Auth.initNavbar();
 });

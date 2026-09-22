@@ -11,6 +11,7 @@ public class BudgetResponse {
     private BigDecimal amount;
     private BigDecimal spent;
     private BigDecimal remaining;
+    private BigDecimal exceededAmount;
     private double utilization;
     private String status;
     private Integer month;
@@ -18,17 +19,20 @@ public class BudgetResponse {
     private LocalDateTime createdAt;
 
     public BudgetResponse() {
+        this.exceededAmount = BigDecimal.ZERO;
     }
 
     public BudgetResponse(Long id, Long categoryId, String categoryName, BigDecimal amount,
-                          BigDecimal spent, BigDecimal remaining, double utilization,
-                          String status, Integer month, Integer year, LocalDateTime createdAt) {
+                          BigDecimal spent, BigDecimal remaining, BigDecimal exceededAmount,
+                          double utilization, String status, Integer month, Integer year,
+                          LocalDateTime createdAt) {
         this.id = id;
         this.categoryId = categoryId;
         this.categoryName = categoryName;
         this.amount = amount;
         this.spent = spent;
         this.remaining = remaining;
+        this.exceededAmount = exceededAmount != null ? exceededAmount : BigDecimal.ZERO;
         this.utilization = utilization;
         this.status = status;
         this.month = month;
@@ -82,6 +86,14 @@ public class BudgetResponse {
 
     public void setRemaining(BigDecimal remaining) {
         this.remaining = remaining;
+    }
+
+    public BigDecimal getExceededAmount() {
+        return exceededAmount;
+    }
+
+    public void setExceededAmount(BigDecimal exceededAmount) {
+        this.exceededAmount = exceededAmount;
     }
 
     public double getUtilization() {

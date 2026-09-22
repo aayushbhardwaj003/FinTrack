@@ -133,5 +133,6 @@ class BudgetServiceTest {
         responses = budgetService.getBudgets(1L, 9, 2026);
         assertEquals("EXCEEDED", responses.get(0).getStatus());
         assertEquals(120.0, responses.get(0).getUtilization());
+        assertEquals(BigDecimal.valueOf(2000), responses.get(0).getExceededAmount());
     }
 }

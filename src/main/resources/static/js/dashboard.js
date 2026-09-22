@@ -2,36 +2,74 @@
  * FinTrack Dashboard Logic
  */
 
+let monthlyChartInstance = null;
+let categoryChartInstance = null;
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth.requireAuth()) return;
 
+  const periodSelect = document.getElementById('dashboard-period-select');
+  if (periodSelect) {
+    periodSelect.addEventListener('change', () => {
+      const selectedPeriod = periodSelect.value;
+      refreshPeriodData(selectedPeriod);
+    });
+  }
+
+  const initialPeriod = periodSelect ? periodSelect.value : 'THIS_MONTH';
+
   await Promise.all([
-    loadSummary(),
+    loadSummary(initialPeriod),
     loadMonthlyChart(),
-    loadCategoryChart(),
+    loadCategoryChart(initialPeriod),
+    loadFinancialInsights(initialPeriod),
     loadRecentTransactions(),
     loadBudgetUtilization()
   ]);
 });
 
-let monthlyChartInstance = null;
-let categoryChartInstance = null;
+async function refreshPeriodData(period) {
+  await Promise.all([
+    loadSummary(period),
+    loadCategoryChart(period),
+    loadFinancialInsights(period)
+  ]);
+}
 
-async function loadSummary() {
+async function loadSummary(period = 'THIS_MONTH') {
   try {
-    const res = await API.get('/dashboard/summary');
+    const res = await API.get('/dashboard/summary', { period });
     if (!res || !res.data) return;
 
     const data = res.data;
+    const periodLabel = data.periodLabel || 'This Period';
+
+    // All-time metrics
     document.getElementById('stat-total-income').textContent = formatCurrency(data.totalIncome);
     document.getElementById('stat-total-expenses').textContent = formatCurrency(data.totalExpenses);
     document.getElementById('stat-balance').textContent = formatCurrency(data.balance);
 
-    document.getElementById('stat-month-income').textContent = `This Month: ${formatCurrency(data.currentMonthIncome)}`;
-    document.getElementById('stat-month-expenses').textContent = `This Month: ${formatCurrency(data.currentMonthExpenses)}`;
+    // Period metrics
+    const periodIncElem = document.getElementById('stat-period-income');
+    if (periodIncElem) {
+      periodIncElem.textContent = `${periodLabel}: ${formatCurrency(data.periodIncome)}`;
+    }
 
-    document.getElementById('stat-top-category').textContent = data.highestSpendingCategory || 'None';
-    document.getElementById('stat-top-amount').textContent = `${formatCurrency(data.highestSpendingAmount)} spent`;
+    const periodExpElem = document.getElementById('stat-period-expenses');
+    if (periodExpElem) {
+      periodExpElem.textContent = `${periodLabel}: ${formatCurrency(data.periodExpenses)}`;
+    }
+
+    // Top category
+    const topCatElem = document.getElementById('stat-top-category');
+    if (topCatElem) {
+      topCatElem.textContent = data.highestSpendingCategory || 'None';
+    }
+
+    const topAmtElem = document.getElementById('stat-top-amount');
+    if (topAmtElem) {
+      topAmtElem.textContent = `${formatCurrency(data.highestSpendingAmount)} in period`;
+    }
   } catch (err) {
     console.error('Failed to load summary', err);
     showToast('Failed to load summary metrics', 'error');
@@ -106,19 +144,20 @@ async function loadMonthlyChart() {
   }
 }
 
-async function loadCategoryChart() {
+async function loadCategoryChart(period = 'THIS_MONTH') {
   const canvas = document.getElementById('categoryChart');
   const emptyContainer = document.getElementById('category-chart-empty');
+  const badgeElem = document.getElementById('category-chart-period-badge');
   if (!canvas) return;
 
   try {
-    const now = new Date();
-    const res = await API.get('/dashboard/categories', {
-      month: now.getMonth() + 1,
-      year: now.getFullYear()
-    });
-
+    const res = await API.get('/dashboard/categories', { period });
     const categories = (res && res.data) ? res.data : [];
+
+    const periodSelect = document.getElementById('dashboard-period-select');
+    if (badgeElem && periodSelect) {
+      badgeElem.textContent = periodSelect.options[periodSelect.selectedIndex].text;
+    }
 
     if (categories.length === 0) {
       canvas.style.display = 'none';
@@ -180,6 +219,75 @@ async function loadCategoryChart() {
   }
 }
 
+async function loadFinancialInsights(period = 'THIS_MONTH') {
+  const container = document.getElementById('financial-insights-container');
+  const labelElem = document.getElementById('insights-period-label');
+  if (!container) return;
+
+  try {
+    const periodSelect = document.getElementById('dashboard-period-select');
+    if (labelElem && periodSelect) {
+      labelElem.textContent = periodSelect.options[periodSelect.selectedIndex].text;
+    }
+
+    const res = await API.get('/dashboard/insights', { period });
+    const insights = (res && res.data) ? res.data : [];
+
+    if (insights.length === 0) {
+      container.innerHTML = `
+        <div class="col-12 text-center text-muted py-3">
+          <p class="small mb-0">Record more transactions and budgets to generate intelligent financial insights.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = insights.map(item => {
+      let borderClass = 'border-primary-subtle';
+      let bgClass = 'bg-light';
+      let iconColor = 'text-primary';
+      let badgeHtml = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Info</span>';
+
+      if (item.type === 'ALERT') {
+        borderClass = 'border-danger-subtle';
+        bgClass = 'bg-danger-subtle bg-opacity-25';
+        iconColor = 'text-danger';
+        badgeHtml = '<span class="badge bg-danger text-white">Alert</span>';
+      } else if (item.type === 'WARNING') {
+        borderClass = 'border-warning-subtle';
+        bgClass = 'bg-warning-subtle bg-opacity-25';
+        iconColor = 'text-warning';
+        badgeHtml = '<span class="badge bg-warning text-dark">Warning</span>';
+      } else if (item.type === 'SUCCESS') {
+        borderClass = 'border-success-subtle';
+        bgClass = 'bg-success-subtle bg-opacity-25';
+        iconColor = 'text-success';
+        badgeHtml = '<span class="badge bg-success text-white">Healthy</span>';
+      }
+
+      return `
+        <div class="col-md-6 col-lg-4">
+          <div class="p-3 rounded border ${borderClass} ${bgClass} h-100 d-flex flex-column justify-content-between shadow-xs">
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="d-inline-flex align-items-center gap-2 fw-bold text-dark small">
+                  <i class="bi ${escapeHtml(item.icon || 'bi-info-circle')} ${iconColor} fs-5"></i>
+                  ${escapeHtml(item.title)}
+                </span>
+                ${badgeHtml}
+              </div>
+              <p class="small text-muted mb-0 lh-sm">${escapeHtml(item.message)}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error('Failed to load insights', err);
+    container.innerHTML = `<div class="col-12 text-muted small py-2 text-center">Unable to load insights.</div>`;
+  }
+}
+
 async function loadRecentTransactions() {
   const tbody = document.getElementById('recent-transactions-tbody');
   if (!tbody) return;
@@ -187,16 +295,28 @@ async function loadRecentTransactions() {
   try {
     const res = await API.get('/transactions', {
       sortBy: 'transactionDate',
-      sortDir: 'desc'
+      sortDir: 'desc',
+      page: 0,
+      size: 5
     });
 
-    const list = (res && res.data) ? res.data.slice(0, 5) : [];
+    let rawList = [];
+    if (res && res.data) {
+      if (Array.isArray(res.data.content)) {
+        rawList = res.data.content;
+      } else if (Array.isArray(res.data)) {
+        rawList = res.data;
+      }
+    }
+
+    const list = rawList.slice(0, 5);
 
     if (list.length === 0) {
       tbody.innerHTML = `
         <tr>
           <td colspan="4" class="text-center text-muted py-4">
-            No transactions found. <a href="transactions.html" class="text-primary">Add your first transaction</a>
+            <i class="bi bi-inbox fs-3 opacity-50 d-block mb-1"></i>
+            No transactions found. <a href="transactions.html?action=new" class="text-primary fw-medium">Add your first transaction</a>
           </td>
         </tr>
       `;
@@ -277,6 +397,10 @@ async function loadBudgetUtilization() {
 
       const clampedPercent = Math.min(b.utilization, 100);
 
+      const overflowNotice = b.status === 'EXCEEDED' && b.exceededAmount > 0
+        ? `<div class="text-danger small fw-semibold mt-1"><i class="bi bi-exclamation-octagon-fill me-1"></i>Exceeded by ${formatCurrency(b.exceededAmount)}</div>`
+        : '';
+
       return `
         <div class="mb-3 pb-2 border-bottom last-no-border">
           <div class="d-flex justify-content-between align-items-center mb-1">
@@ -291,6 +415,7 @@ async function loadBudgetUtilization() {
             <span>Spent: ${formatCurrency(b.spent)}</span>
             <span>Budget: ${formatCurrency(b.amount)}</span>
           </div>
+          ${overflowNotice}
         </div>
       `;
     }).join('');

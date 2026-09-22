@@ -65,7 +65,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
       <div>
         <h3 class="fw-bold mb-1">Monthly Budget Management</h3>
-        <p class="text-muted small mb-0">Set spending targets per category and monitor threshold warnings in real time</p>
+        <p class="text-muted small mb-0">Set spending targets per expense category and monitor threshold warnings in real time</p>
       </div>
       <button id="btn-add-budget" class="btn btn-fintrack-primary btn-sm">
         <i class="bi bi-plus-lg me-1"></i> Create Monthly Budget
@@ -75,9 +75,9 @@
     <!-- Month/Year Selector & Summary Row -->
     <div class="row g-3 mb-4">
       <!-- Selector Card -->
-      <div class="col-lg-4">
+      <div class="col-lg-3">
         <div class="card-fintrack p-3 h-100">
-          <label class="form-label small fw-semibold text-muted mb-2">Select Budget Period</label>
+          <label class="form-label small fw-semibold text-muted mb-2">Budget Period</label>
           <div class="row g-2">
             <div class="col-7">
               <select id="budget-select-month" class="form-select form-select-sm">
@@ -104,25 +104,49 @@
               </select>
             </div>
           </div>
+          <div class="mt-3 pt-2 border-top small text-muted">
+            <i class="bi bi-info-circle me-1"></i> Targets apply per calendar month.
+          </div>
         </div>
       </div>
 
-      <!-- Overview Stats (Total Budgeted vs Spent) -->
-      <div class="col-lg-8">
+      <!-- Financial Totals -->
+      <div class="col-lg-5">
         <div class="card-fintrack p-3 h-100">
-          <div class="row g-3 text-center align-items-center">
+          <div class="row g-2 text-center align-items-center h-100">
             <div class="col-4 border-end">
-              <small class="text-muted text-uppercase fw-semibold">Total Budgeted</small>
+              <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Total Budget</small>
               <h5 class="fw-bold text-primary mt-1 mb-0" id="total-budgeted-amount">₹0.00</h5>
             </div>
             <div class="col-4 border-end">
-              <small class="text-muted text-uppercase fw-semibold">Total Spent</small>
+              <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Total Spent</small>
               <h5 class="fw-bold text-danger mt-1 mb-0" id="total-spent-amount">₹0.00</h5>
             </div>
             <div class="col-4">
-              <small class="text-muted text-uppercase fw-semibold">Remaining</small>
+              <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Remaining</small>
               <h5 class="fw-bold text-success mt-1 mb-0" id="total-remaining-amount">₹0.00</h5>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overall Utilization & Attention Highlights (Requirement 9) -->
+      <div class="col-lg-4">
+        <div class="card-fintrack p-3 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-semibold text-muted text-uppercase" style="font-size: 0.75rem;">Overall Utilization</span>
+            <span class="fw-bold text-dark small" id="overall-utilization-badge">0%</span>
+          </div>
+          <div class="progress mb-2" style="height: 8px;">
+            <div class="progress-bar" id="overall-utilization-bar" role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <span class="badge bg-warning-subtle text-dark border border-warning-subtle py-1 px-2" id="stat-attention-count">
+              <i class="bi bi-exclamation-circle me-1 text-warning"></i> Attention: 0
+            </span>
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle py-1 px-2" id="stat-exceeded-count">
+              <i class="bi bi-x-octagon-fill me-1"></i> Exceeded: 0
+            </span>
           </div>
         </div>
       </div>
@@ -168,16 +192,16 @@
             </div>
 
             <div class="mb-3">
-              <label for="budget-amount" class="form-label small fw-semibold text-muted">Budget Limit (₹)</label>
+              <label for="budget-amount" class="form-label small fw-semibold text-muted">Monthly Limit (₹)</label>
               <div class="input-group">
                 <span class="input-group-text bg-white">₹</span>
-                <input type="number" step="0.01" min="0.01" class="form-control" id="budget-amount" placeholder="5000.00" required>
+                <input type="number" step="0.01" min="1" class="form-control" id="budget-amount" placeholder="e.g. 10000" required>
               </div>
               <div class="invalid-feedback">Please enter a valid positive budget amount.</div>
             </div>
 
-            <div class="row g-2 mb-3">
-              <div class="col-6">
+            <div class="row g-2">
+              <div class="col-7">
                 <label for="budget-modal-month" class="form-label small fw-semibold text-muted">Month</label>
                 <select id="budget-modal-month" class="form-select" required>
                   <option value="1">January</option>
@@ -194,9 +218,9 @@
                   <option value="12">December</option>
                 </select>
               </div>
-              <div class="col-6">
+              <div class="col-5">
                 <label for="budget-modal-year" class="form-label small fw-semibold text-muted">Year</label>
-                <input type="number" id="budget-modal-year" class="form-control" min="2000" max="2100" required>
+                <input type="number" class="form-control" id="budget-modal-year" required>
               </div>
             </div>
           </div>
@@ -219,7 +243,7 @@
           <i class="bi bi-trash3-fill fs-3"></i>
         </div>
         <h5 class="fw-bold mt-2">Delete Budget?</h5>
-        <p class="text-muted small mb-4">Are you sure you want to delete this budget?</p>
+        <p class="text-muted small mb-4">Are you sure you want to delete this budget limit?</p>
         <div class="d-flex justify-content-center gap-2">
           <button type="button" class="btn btn-light btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
           <button type="button" id="confirm-budget-delete-btn" class="btn btn-danger btn-sm px-3">Delete</button>

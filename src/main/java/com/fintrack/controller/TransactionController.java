@@ -2,6 +2,7 @@ package com.fintrack.controller;
 
 import com.fintrack.dto.request.TransactionRequest;
 import com.fintrack.dto.response.ApiResponse;
+import com.fintrack.dto.response.PageResponse;
 import com.fintrack.dto.response.TransactionResponse;
 import com.fintrack.entity.TransactionType;
 import com.fintrack.security.UserPrincipal;
@@ -27,7 +28,26 @@ public class TransactionController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<TransactionResponse>>> getTransactions(
+    public ResponseEntity<ApiResponse<PageResponse<TransactionResponse>>> getTransactions(
+            @RequestParam(required = false) TransactionType type,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "transactionDate") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @AuthenticationPrincipal UserPrincipal principal) {
+
+        PageResponse<TransactionResponse> response = transactionService.getTransactions(
+                principal.getId(), type, categoryId, startDate, endDate, search, page, size, sortBy, sortDir
+        );
+        return ResponseEntity.ok(ApiResponse.success("Transactions retrieved successfully", response));
+    }
+
+    @GetMapping("/all")
+    public ResponseEntity<ApiResponse<List<TransactionResponse>>> getAllFilteredTransactions(
             @RequestParam(required = false) TransactionType type,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -40,7 +60,7 @@ public class TransactionController {
         List<TransactionResponse> transactions = transactionService.getTransactions(
                 principal.getId(), type, categoryId, startDate, endDate, search, sortBy, sortDir
         );
-        return ResponseEntity.ok(ApiResponse.success("Transactions retrieved successfully", transactions));
+        return ResponseEntity.ok(ApiResponse.success("All filtered transactions retrieved successfully", transactions));
     }
 
     @GetMapping("/{id}")

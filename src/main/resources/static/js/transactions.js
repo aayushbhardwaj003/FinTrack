@@ -4,6 +4,10 @@
 
 let allCategories = [];
 let currentTransactions = [];
+let currentPage = 0;
+let totalPages = 1;
+let totalElements = 0;
+
 let transactionModalInstance = null;
 let viewDetailModalInstance = null;
 let deleteConfirmModalInstance = null;
@@ -33,7 +37,6 @@ async function loadCategories() {
     const res = await API.get('/categories');
     allCategories = (res && res.data) ? res.data : [];
 
-    // Populate filter dropdown
     const filterCatSelect = document.getElementById('filter-category');
     if (filterCatSelect) {
       filterCatSelect.innerHTML = '<option value="">All Categories</option>' +
@@ -53,10 +56,7 @@ function updateModalCategoryDropdown(type, selectedCategoryId = null) {
     filtered.map(c => `<option value="${c.id}" ${c.id === selectedCategoryId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
 }
 
-async function loadTransactions() {
-  const tbody = document.getElementById('transactions-tbody');
-  if (!tbody) return;
-
+function getFilterParams() {
   const search = document.getElementById('filter-search').value.trim();
   const type = document.getElementById('filter-type').value;
   const categoryId = document.getElementById('filter-category').value;
@@ -66,6 +66,30 @@ async function loadTransactions() {
   const sortValue = document.getElementById('sort-by').value;
   const [sortBy, sortDir] = sortValue.split('-');
 
+  const pageSizeElem = document.getElementById('page-size-select');
+  const size = pageSizeElem ? Number(pageSizeElem.value) : 10;
+
+  return {
+    search: search || undefined,
+    type: type || undefined,
+    categoryId: categoryId || undefined,
+    startDate: startDate || undefined,
+    endDate: endDate || undefined,
+    sortBy,
+    sortDir,
+    page: currentPage,
+    size
+  };
+}
+
+async function loadTransactions(resetPage = false) {
+  if (resetPage) {
+    currentPage = 0;
+  }
+
+  const tbody = document.getElementById('transactions-tbody');
+  if (!tbody) return;
+
   tbody.innerHTML = `
     <tr>
       <td colspan="7" class="text-center text-muted py-5">
@@ -74,19 +98,39 @@ async function loadTransactions() {
     </tr>
   `;
 
-  try {
-    const res = await API.get('/transactions', {
-      search,
-      type,
-      categoryId,
-      startDate,
-      endDate,
-      sortBy,
-      sortDir
-    });
+  const params = getFilterParams();
 
-    currentTransactions = (res && res.data) ? res.data : [];
-    renderTransactionsTable(currentTransactions);
+  try {
+    const res = await API.get('/transactions', params);
+    if (!res || !res.data) {
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No data received.</td></tr>`;
+      return;
+    }
+
+    const pageData = res.data;
+    currentTransactions = pageData.content || [];
+    currentPage = pageData.page || 0;
+    totalPages = pageData.totalPages || 1;
+    totalElements = pageData.totalElements !== undefined ? pageData.totalElements : currentTransactions.length;
+
+    // Update Filter Summary Cards
+    const incElem = document.getElementById('summary-filtered-income');
+    const expElem = document.getElementById('summary-filtered-expenses');
+    const netElem = document.getElementById('summary-filtered-net');
+
+    const incVal = pageData.filteredIncome !== undefined ? Number(pageData.filteredIncome) : 0;
+    const expVal = pageData.filteredExpense !== undefined ? Number(pageData.filteredExpense) : 0;
+    const netVal = pageData.filteredNet !== undefined ? Number(pageData.filteredNet) : (incVal - expVal);
+
+    if (incElem) incElem.textContent = formatCurrency(incVal);
+    if (expElem) expElem.textContent = formatCurrency(expVal);
+    if (netElem) {
+      netElem.textContent = (netVal >= 0 ? '+' : '') + formatCurrency(netVal);
+      netElem.className = netVal >= 0 ? 'fw-bold text-success mb-0 mt-1' : 'fw-bold text-danger mb-0 mt-1';
+    }
+
+    renderTransactionsTable(currentTransactions, params);
+    renderPaginationControls();
   } catch (err) {
     tbody.innerHTML = `
       <tr>
@@ -96,23 +140,44 @@ async function loadTransactions() {
   }
 }
 
-function renderTransactionsTable(list) {
+function renderTransactionsTable(list, filterParams) {
   const tbody = document.getElementById('transactions-tbody');
   const statsText = document.getElementById('filter-stats-text');
 
+  const hasFilters = !!(filterParams.search || filterParams.type || filterParams.categoryId || filterParams.startDate || filterParams.endDate);
+
   if (statsText) {
-    statsText.textContent = `Showing ${list.length} transaction${list.length === 1 ? '' : 's'}`;
+    statsText.textContent = `Total matching: ${totalElements} transaction${totalElements === 1 ? '' : 's'}`;
   }
 
   if (list.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="7" class="text-center text-muted py-5">
-          <i class="bi bi-inbox fs-2 opacity-50 d-block mb-2"></i>
-          No transactions match the selected criteria.
-        </td>
-      </tr>
-    `;
+    if (hasFilters) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="text-center text-muted py-5">
+            <i class="bi bi-funnel fs-2 opacity-50 d-block mb-2"></i>
+            <h6 class="fw-semibold">No Transactions Match Filter</h6>
+            <p class="small text-muted mb-3">Try adjusting or clearing your filters to see more results.</p>
+            <button class="btn btn-outline-secondary btn-sm" onclick="resetAllFilters()">
+              <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Filters
+            </button>
+          </td>
+        </tr>
+      `;
+    } else {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="text-center text-muted py-5">
+            <i class="bi bi-inbox fs-2 opacity-50 d-block mb-2"></i>
+            <h6 class="fw-semibold">No Transactions Yet</h6>
+            <p class="small text-muted mb-3">Record your first income or expense transaction to start tracking.</p>
+            <button class="btn btn-fintrack-primary btn-sm" onclick="openAddModal()">
+              <i class="bi bi-plus-lg me-1"></i> Add Transaction
+            </button>
+          </td>
+        </tr>
+      `;
+    }
     return;
   }
 
@@ -157,25 +222,100 @@ function renderTransactionsTable(list) {
   }).join('');
 }
 
+function renderPaginationControls() {
+  const infoElem = document.getElementById('pagination-info');
+  const controlsElem = document.getElementById('pagination-controls');
+
+  const pageSizeElem = document.getElementById('page-size-select');
+  const size = pageSizeElem ? Number(pageSizeElem.value) : 10;
+
+  const startIdx = totalElements === 0 ? 0 : (currentPage * size + 1);
+  const endIdx = Math.min((currentPage + 1) * size, totalElements);
+
+  if (infoElem) {
+    infoElem.textContent = `Showing ${startIdx}–${endIdx} of ${totalElements} transactions`;
+  }
+
+  if (!controlsElem) return;
+
+  if (totalPages <= 1) {
+    controlsElem.innerHTML = '';
+    return;
+  }
+
+  let html = '';
+
+  // Previous button
+  const prevDisabled = currentPage === 0 ? 'disabled' : '';
+  html += `
+    <li class="page-item ${prevDisabled}">
+      <button class="page-link" onclick="goToPage(${currentPage - 1})" aria-label="Previous">
+        <i class="bi bi-chevron-left"></i>
+      </button>
+    </li>
+  `;
+
+  // Page pill numbers (window of 5 pages)
+  let startPage = Math.max(0, currentPage - 2);
+  let endPage = Math.min(totalPages - 1, startPage + 4);
+  if (endPage - startPage < 4) {
+    startPage = Math.max(0, endPage - 4);
+  }
+
+  for (let p = startPage; p <= endPage; p++) {
+    const activeClass = p === currentPage ? 'active' : '';
+    html += `
+      <li class="page-item ${activeClass}">
+        <button class="page-link" onclick="goToPage(${p})">${p + 1}</button>
+      </li>
+    `;
+  }
+
+  // Next button
+  const nextDisabled = (currentPage >= totalPages - 1) ? 'disabled' : '';
+  html += `
+    <li class="page-item ${nextDisabled}">
+      <button class="page-link" onclick="goToPage(${currentPage + 1})" aria-label="Next">
+        <i class="bi bi-chevron-right"></i>
+      </button>
+    </li>
+  `;
+
+  controlsElem.innerHTML = html;
+}
+
+function goToPage(page) {
+  if (page < 0 || page >= totalPages) return;
+  currentPage = page;
+  loadTransactions(false);
+}
+
+function resetAllFilters() {
+  document.getElementById('filter-search').value = '';
+  document.getElementById('filter-type').value = '';
+  document.getElementById('filter-category').value = '';
+  document.getElementById('filter-start-date').value = '';
+  document.getElementById('filter-end-date').value = '';
+  document.getElementById('sort-by').value = 'transactionDate-desc';
+  loadTransactions(true);
+}
+
 function setupEventListeners() {
   // Filter form triggers
-  document.getElementById('filter-search').addEventListener('input', debounce(() => loadTransactions(), 300));
-  document.getElementById('filter-type').addEventListener('change', () => loadTransactions());
-  document.getElementById('filter-category').addEventListener('change', () => loadTransactions());
-  document.getElementById('filter-start-date').addEventListener('change', () => loadTransactions());
-  document.getElementById('filter-end-date').addEventListener('change', () => loadTransactions());
-  document.getElementById('sort-by').addEventListener('change', () => loadTransactions());
+  document.getElementById('filter-search').addEventListener('input', debounce(() => loadTransactions(true), 300));
+  document.getElementById('filter-type').addEventListener('change', () => loadTransactions(true));
+  document.getElementById('filter-category').addEventListener('change', () => loadTransactions(true));
+  document.getElementById('filter-start-date').addEventListener('change', () => loadTransactions(true));
+  document.getElementById('filter-end-date').addEventListener('change', () => loadTransactions(true));
+  document.getElementById('sort-by').addEventListener('change', () => loadTransactions(true));
 
-  // Reset Filters
-  document.getElementById('btn-reset-filters').addEventListener('click', () => {
-    document.getElementById('filter-search').value = '';
-    document.getElementById('filter-type').value = '';
-    document.getElementById('filter-category').value = '';
-    document.getElementById('filter-start-date').value = '';
-    document.getElementById('filter-end-date').value = '';
-    document.getElementById('sort-by').value = 'transactionDate-desc';
-    loadTransactions();
-  });
+  const pageSizeElem = document.getElementById('page-size-select');
+  if (pageSizeElem) {
+    pageSizeElem.addEventListener('change', () => loadTransactions(true));
+  }
+
+  // Reset Filters Button
+  document.getElementById('btn-reset-filters').addEventListener('click', resetAllFilters);
 
   // Add Transaction Trigger
   document.getElementById('btn-add-transaction').addEventListener('click', openAddModal);
@@ -231,16 +371,41 @@ function openEditModal(id) {
   transactionModalInstance.show();
 }
 
+function formatDetailedDate(dateStr) {
+  if (!dateStr) return 'N/A';
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+  }
+  return dateStr;
+}
+
+function formatDetailedTimestamp(dateTimeStr) {
+  if (!dateTimeStr) return 'N/A';
+  const d = new Date(dateTimeStr);
+  if (isNaN(d.getTime())) return dateTimeStr.replace('T', ' ').substring(0, 19);
+  return d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric'
+  }) + ', ' + d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+}
+
 async function viewTransaction(id) {
   try {
     const res = await API.get(`/transactions/${id}`);
     const tx = res.data;
 
     document.getElementById('detail-id').textContent = `#${tx.id}`;
-    document.getElementById('detail-category').textContent = tx.categoryName;
-    document.getElementById('detail-date').textContent = formatDate(tx.transactionDate);
+    document.getElementById('detail-category').textContent = `${tx.categoryName} (${tx.type})`;
+    document.getElementById('detail-date').textContent = formatDetailedDate(tx.transactionDate);
     document.getElementById('detail-description').textContent = tx.description || 'None provided';
-    document.getElementById('detail-created-at').textContent = tx.createdAt ? tx.createdAt.replace('T', ' ').substring(0, 19) : 'N/A';
+    document.getElementById('detail-created-at').textContent = formatDetailedTimestamp(tx.createdAt);
 
     const isIncome = tx.type === 'INCOME';
     const detailBadge = document.getElementById('detail-badge');
@@ -344,33 +509,54 @@ async function handleFormSubmit(e) {
   }
 }
 
-function exportToCSV() {
-  if (currentTransactions.length === 0) {
-    showToast('No transactions to export', 'error');
-    return;
+async function exportToCSV() {
+  const exportBtn = document.getElementById('export-csv-btn');
+  exportBtn.disabled = true;
+  const originalHtml = exportBtn.innerHTML;
+  exportBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Exporting...`;
+
+  try {
+    const params = getFilterParams();
+    delete params.page;
+    delete params.size;
+
+    const res = await API.get('/transactions/all', params);
+    const transactionsToExport = (res && res.data) ? res.data : [];
+
+    if (transactionsToExport.length === 0) {
+      showToast('No transactions match the selected filters to export', 'warning');
+      return;
+    }
+
+    const headers = ['Transaction ID', 'Date', 'Type', 'Category', 'Description', 'Amount (INR)', 'Recorded Timestamp'];
+    const rows = transactionsToExport.map(t => [
+      t.id,
+      t.transactionDate,
+      t.type,
+      `"${(t.categoryName || '').replace(/"/g, '""')}"`,
+      `"${(t.description || '').replace(/"/g, '""')}"`,
+      t.amount,
+      `"${(t.createdAt || '').replace('T', ' ')}"`
+    ]);
+
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fintrack_transactions_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${transactionsToExport.length} transactions successfully`, 'success');
+  } catch (err) {
+    showToast('Failed to export transactions to CSV', 'error');
+  } finally {
+    exportBtn.disabled = false;
+    exportBtn.innerHTML = originalHtml;
   }
-
-  const headers = ['ID', 'Date', 'Type', 'Category', 'Description', 'Amount'];
-  const rows = currentTransactions.map(t => [
-    t.id,
-    t.transactionDate,
-    t.type,
-    `"${(t.categoryName || '').replace(/"/g, '""')}"`,
-    `"${(t.description || '').replace(/"/g, '""')}"`,
-    t.amount
-  ]);
-
-  const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `fintrack_transactions_${new Date().toISOString().split('T')[0]}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 
 function debounce(fn, delay) {

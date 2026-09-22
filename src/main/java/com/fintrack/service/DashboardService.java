@@ -2,8 +2,11 @@ package com.fintrack.service;
 
 import com.fintrack.dto.response.CategorySpendingResponse;
 import com.fintrack.dto.response.DashboardSummaryResponse;
+import com.fintrack.dto.response.FinancialInsightResponse;
 import com.fintrack.dto.response.MonthlyAnalyticsResponse;
+import com.fintrack.entity.Budget;
 import com.fintrack.entity.TransactionType;
+import com.fintrack.repository.BudgetRepository;
 import com.fintrack.repository.TransactionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,14 +22,21 @@ import java.util.*;
 public class DashboardService {
 
     private final TransactionRepository transactionRepository;
+    private final BudgetRepository budgetRepository;
 
-    public DashboardService(TransactionRepository transactionRepository) {
+    public DashboardService(TransactionRepository transactionRepository, BudgetRepository budgetRepository) {
         this.transactionRepository = transactionRepository;
+        this.budgetRepository = budgetRepository;
     }
 
     @Transactional(readOnly = true)
     public DashboardSummaryResponse getSummary(Long userId) {
-        // Total overall income and expenses
+        return getSummary(userId, "THIS_MONTH");
+    }
+
+    @Transactional(readOnly = true)
+    public DashboardSummaryResponse getSummary(Long userId, String periodStr) {
+        // Overall all-time metrics
         BigDecimal totalIncome = transactionRepository.sumAmountByUserIdAndType(userId, TransactionType.INCOME);
         if (totalIncome == null) totalIncome = BigDecimal.ZERO;
 
@@ -35,7 +45,7 @@ public class DashboardService {
 
         BigDecimal balance = totalIncome.subtract(totalExpenses);
 
-        // Current month range
+        // Current month metrics
         LocalDate now = LocalDate.now();
         YearMonth currentYm = YearMonth.from(now);
         LocalDate startOfMonth = currentYm.atDay(1);
@@ -49,9 +59,21 @@ public class DashboardService {
                 userId, TransactionType.EXPENSE, startOfMonth, endOfMonth);
         if (currentMonthExpenses == null) currentMonthExpenses = BigDecimal.ZERO;
 
-        // Highest spending category in current month (or all-time fallback)
+        // Selected period metrics
+        PeriodRange periodRange = resolvePeriodRange(periodStr);
+        BigDecimal periodIncome = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
+                userId, TransactionType.INCOME, periodRange.startDate, periodRange.endDate);
+        if (periodIncome == null) periodIncome = BigDecimal.ZERO;
+
+        BigDecimal periodExpenses = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
+                userId, TransactionType.EXPENSE, periodRange.startDate, periodRange.endDate);
+        if (periodExpenses == null) periodExpenses = BigDecimal.ZERO;
+
+        BigDecimal periodNet = periodIncome.subtract(periodExpenses);
+
+        // Highest spending category in period (or all-time fallback)
         List<Object[]> categorySpending = transactionRepository.findCategorySpendingByUserIdAndDateRange(
-                userId, startOfMonth, endOfMonth);
+                userId, periodRange.startDate, periodRange.endDate);
 
         String highestCategory = "None";
         BigDecimal highestAmount = BigDecimal.ZERO;
@@ -61,7 +83,7 @@ public class DashboardService {
             highestCategory = (String) top[1];
             highestAmount = (BigDecimal) top[2];
         } else {
-            // Fallback to all-time top category if current month is empty
+            // Fallback to all-time top category if period is empty
             List<Object[]> allTimeSpending = transactionRepository.findCategorySpendingByUserIdAndDateRange(
                     userId, LocalDate.of(2000, 1, 1), endOfMonth);
             if (!allTimeSpending.isEmpty()) {
@@ -77,6 +99,11 @@ public class DashboardService {
                 balance,
                 currentMonthIncome,
                 currentMonthExpenses,
+                periodIncome,
+                periodExpenses,
+                periodNet,
+                periodRange.periodCode,
+                periodRange.displayLabel,
                 highestCategory,
                 highestAmount
         );
@@ -96,7 +123,6 @@ public class DashboardService {
         List<Object[]> rawData = transactionRepository.findMonthlyBreakdownByUserIdAndDateRange(
                 userId, startDate, endDate);
 
-        // Map key: "YYYY-MM" -> Map<TransactionType, BigDecimal>
         Map<String, Map<TransactionType, BigDecimal>> aggregationMap = new HashMap<>();
 
         for (Object[] row : rawData) {
@@ -109,7 +135,6 @@ public class DashboardService {
             aggregationMap.computeIfAbsent(key, k -> new HashMap<>()).put(type, amount);
         }
 
-        // Build continuous months list
         List<MonthlyAnalyticsResponse> result = new ArrayList<>();
         DateTimeFormatter displayFormatter = DateTimeFormatter.ofPattern("MMM yyyy");
 
@@ -138,7 +163,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public List<CategorySpendingResponse> getCategorySpending(Long userId, Integer month, Integer year) {
+    public List<CategorySpendingResponse> getCategorySpending(Long userId, String periodStr, Integer month, Integer year) {
         LocalDate startDate;
         LocalDate endDate;
 
@@ -147,10 +172,9 @@ public class DashboardService {
             startDate = ym.atDay(1);
             endDate = ym.atEndOfMonth();
         } else {
-            // Default to current month
-            YearMonth currentYm = YearMonth.now();
-            startDate = currentYm.atDay(1);
-            endDate = currentYm.atEndOfMonth();
+            PeriodRange range = resolvePeriodRange(periodStr);
+            startDate = range.startDate;
+            endDate = range.endDate;
         }
 
         List<Object[]> results = transactionRepository.findCategorySpendingByUserIdAndDateRange(
@@ -179,5 +203,196 @@ public class DashboardService {
         }
 
         return responses;
+    }
+
+    @Transactional(readOnly = true)
+    public List<FinancialInsightResponse> getFinancialInsights(Long userId, String periodStr) {
+        List<FinancialInsightResponse> insights = new ArrayList<>();
+        PeriodRange periodRange = resolvePeriodRange(periodStr);
+
+        LocalDate startDate = periodRange.startDate;
+        LocalDate endDate = periodRange.endDate;
+
+        // 1. Income vs Expense & Savings Rate
+        BigDecimal income = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
+                userId, TransactionType.INCOME, startDate, endDate);
+        if (income == null) income = BigDecimal.ZERO;
+
+        BigDecimal expenses = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
+                userId, TransactionType.EXPENSE, startDate, endDate);
+        if (expenses == null) expenses = BigDecimal.ZERO;
+
+        BigDecimal netSavings = income.subtract(expenses);
+
+        if (income.compareTo(BigDecimal.ZERO) > 0) {
+            double savingsRate = netSavings.divide(income, 4, RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(100))
+                    .setScale(1, RoundingMode.HALF_UP)
+                    .doubleValue();
+
+            if (savingsRate >= 20.0) {
+                insights.add(new FinancialInsightResponse(
+                        "SUCCESS",
+                        "Healthy Savings Rate (" + savingsRate + "%)",
+                        "You saved ₹" + netSavings.setScale(0, RoundingMode.HALF_UP).toPlainString() +
+                                " with a positive cash flow of " + savingsRate + "% of income for " + periodRange.displayLabel.toLowerCase() + ".",
+                        "bi-piggy-bank"
+                ));
+            } else if (savingsRate >= 0.0) {
+                insights.add(new FinancialInsightResponse(
+                        "INFO",
+                        "Modest Savings Rate (" + savingsRate + "%)",
+                        "You saved ₹" + netSavings.setScale(0, RoundingMode.HALF_UP).toPlainString() +
+                                " this period. Consider trimming top discretionary expenses to reach a 20%+ target.",
+                        "bi-wallet2"
+                ));
+            } else {
+                insights.add(new FinancialInsightResponse(
+                        "ALERT",
+                        "Budget Deficit Alert",
+                        "Expenses exceeded income by ₹" + netSavings.abs().setScale(0, RoundingMode.HALF_UP).toPlainString() +
+                                " in " + periodRange.displayLabel.toLowerCase() + ". Review non-essential spending.",
+                        "bi-exclamation-octagon"
+                ));
+            }
+        } else if (expenses.compareTo(BigDecimal.ZERO) > 0) {
+            insights.add(new FinancialInsightResponse(
+                    "WARNING",
+                    "Expenses Without Logged Income",
+                    "You have spent ₹" + expenses.setScale(0, RoundingMode.HALF_UP).toPlainString() +
+                            " during " + periodRange.displayLabel.toLowerCase() + " without recording any income transactions.",
+                    "bi-arrow-down-circle"
+            ));
+        }
+
+        // 2. Top Expense Category & % Share
+        List<Object[]> categorySpending = transactionRepository.findCategorySpendingByUserIdAndDateRange(
+                userId, startDate, endDate);
+
+        if (!categorySpending.isEmpty() && expenses.compareTo(BigDecimal.ZERO) > 0) {
+            Object[] top = categorySpending.get(0);
+            String topCategory = (String) top[1];
+            BigDecimal topAmount = (BigDecimal) top[2];
+
+            double share = topAmount.divide(expenses, 4, RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(100))
+                    .setScale(1, RoundingMode.HALF_UP)
+                    .doubleValue();
+
+            insights.add(new FinancialInsightResponse(
+                    "INFO",
+                    "Top Expenditure: " + topCategory,
+                    topCategory + " represents your largest expense category at " + share + "% of total spending (₹" +
+                            topAmount.setScale(0, RoundingMode.HALF_UP).toPlainString() + ").",
+                    "bi-pie-chart"
+            ));
+        }
+
+        // 3. Active Budgets Alerts (Exceeded or Critical)
+        int curMonth = LocalDate.now().getMonthValue();
+        int curYear = LocalDate.now().getYear();
+        List<Budget> activeBudgets = budgetRepository.findByUserIdAndMonthAndYear(userId, curMonth, curYear);
+
+        YearMonth currentYm = YearMonth.of(curYear, curMonth);
+        LocalDate curMonthStart = currentYm.atDay(1);
+        LocalDate curMonthEnd = currentYm.atEndOfMonth();
+
+        boolean anyExceeded = false;
+        boolean anyWarning = false;
+
+        for (Budget b : activeBudgets) {
+            BigDecimal spent = transactionRepository.sumSpendingByUserIdAndCategoryAndDateRange(
+                    userId, b.getCategory().getId(), curMonthStart, curMonthEnd);
+            if (spent == null) spent = BigDecimal.ZERO;
+
+            if (spent.compareTo(b.getAmount()) > 0) {
+                BigDecimal exceededBy = spent.subtract(b.getAmount());
+                insights.add(new FinancialInsightResponse(
+                        "ALERT",
+                        "Budget Overflow: " + b.getCategory().getName(),
+                        "Monthly limit exceeded by ₹" + exceededBy.setScale(0, RoundingMode.HALF_UP).toPlainString() +
+                                " (₹" + spent.setScale(0, RoundingMode.HALF_UP).toPlainString() + " spent of ₹" +
+                                b.getAmount().setScale(0, RoundingMode.HALF_UP).toPlainString() + ").",
+                        "bi-exclamation-triangle-fill"
+                ));
+                anyExceeded = true;
+                break; // Show most critical exceeded alert
+            } else if (b.getAmount().compareTo(BigDecimal.ZERO) > 0) {
+                double util = spent.divide(b.getAmount(), 4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100)).doubleValue();
+                if (util >= 75.0 && !anyWarning) {
+                    insights.add(new FinancialInsightResponse(
+                            "WARNING",
+                            "Approaching Limit: " + b.getCategory().getName(),
+                            b.getCategory().getName() + " is at " + Math.round(util) + "% of its monthly budget limit.",
+                            "bi-exclamation-circle"
+                    ));
+                    anyWarning = true;
+                }
+            }
+        }
+
+        if (activeBudgets.isEmpty()) {
+            insights.add(new FinancialInsightResponse(
+                    "INFO",
+                    "No Budgets Configured",
+                    "Create monthly budgets for your main expense categories to enable automatic threshold alerts.",
+                    "bi-lightbulb"
+            ));
+        } else if (!anyExceeded && !anyWarning) {
+            insights.add(new FinancialInsightResponse(
+                    "SUCCESS",
+                    "Budgets on Track",
+                    "All " + activeBudgets.size() + " active category budgets are within their designated thresholds.",
+                    "bi-shield-check"
+            ));
+        }
+
+        return insights;
+    }
+
+    private PeriodRange resolvePeriodRange(String periodStr) {
+        LocalDate now = LocalDate.now();
+        YearMonth currentYm = YearMonth.from(now);
+
+        if (periodStr == null || periodStr.trim().isEmpty() || "THIS_MONTH".equalsIgnoreCase(periodStr)) {
+            return new PeriodRange("THIS_MONTH", "This Month", currentYm.atDay(1), currentYm.atEndOfMonth());
+        }
+
+        if ("LAST_MONTH".equalsIgnoreCase(periodStr)) {
+            YearMonth lastYm = currentYm.minusMonths(1);
+            return new PeriodRange("LAST_MONTH", "Last Month", lastYm.atDay(1), lastYm.atEndOfMonth());
+        }
+
+        if ("LAST_3_MONTHS".equalsIgnoreCase(periodStr)) {
+            YearMonth startYm = currentYm.minusMonths(2);
+            return new PeriodRange("LAST_3_MONTHS", "Last 3 Months", startYm.atDay(1), currentYm.atEndOfMonth());
+        }
+
+        if ("LAST_6_MONTHS".equalsIgnoreCase(periodStr)) {
+            YearMonth startYm = currentYm.minusMonths(5);
+            return new PeriodRange("LAST_6_MONTHS", "Last 6 Months", startYm.atDay(1), currentYm.atEndOfMonth());
+        }
+
+        if ("THIS_YEAR".equalsIgnoreCase(periodStr)) {
+            LocalDate startOfYear = LocalDate.of(now.getYear(), 1, 1);
+            LocalDate endOfYear = LocalDate.of(now.getYear(), 12, 31);
+            return new PeriodRange("THIS_YEAR", "This Year (" + now.getYear() + ")", startOfYear, endOfYear);
+        }
+
+        return new PeriodRange("THIS_MONTH", "This Month", currentYm.atDay(1), currentYm.atEndOfMonth());
+    }
+
+    private static class PeriodRange {
+        final String periodCode;
+        final String displayLabel;
+        final LocalDate startDate;
+        final LocalDate endDate;
+
+        PeriodRange(String periodCode, String displayLabel, LocalDate startDate, LocalDate endDate) {
+            this.periodCode = periodCode;
+            this.displayLabel = displayLabel;
+            this.startDate = startDate;
+            this.endDate = endDate;
+        }
     }
 }

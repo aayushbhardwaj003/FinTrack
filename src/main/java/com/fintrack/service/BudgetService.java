@@ -136,6 +136,10 @@ public class BudgetService {
 
         BigDecimal budgetAmount = budget.getAmount();
         BigDecimal remaining = budgetAmount.subtract(spent);
+        BigDecimal exceededAmount = BigDecimal.ZERO;
+        if (spent.compareTo(budgetAmount) > 0) {
+            exceededAmount = spent.subtract(budgetAmount);
+        }
 
         double utilization = 0.0;
         if (budgetAmount.compareTo(BigDecimal.ZERO) > 0) {
@@ -163,6 +167,7 @@ public class BudgetService {
                 budgetAmount,
                 spent,
                 remaining,
+                exceededAmount,
                 utilization,
                 status,
                 budget.getMonth(),
