@@ -44,23 +44,32 @@ async function loadSummary(period = 'THIS_MONTH') {
     const data = res.data;
     const periodLabel = data.periodLabel || 'This Period';
 
-    // All-time metrics
-    document.getElementById('stat-total-income').textContent = formatCurrency(data.totalIncome);
-    document.getElementById('stat-total-expenses').textContent = formatCurrency(data.totalExpenses);
-    document.getElementById('stat-balance').textContent = formatCurrency(data.balance);
+    // Primary metrics for the selected period
+    const income = (data.totalIncome !== undefined && data.totalIncome !== null) ? data.totalIncome : (data.periodIncome || 0);
+    const expenses = (data.totalExpenses !== undefined && data.totalExpenses !== null) ? data.totalExpenses : (data.periodExpenses || 0);
+    const netBalance = (data.netBalance !== undefined && data.netBalance !== null) ? data.netBalance : ((data.balance !== undefined && data.balance !== null) ? data.balance : (data.periodNet || 0));
 
-    // Period metrics
+    document.getElementById('stat-total-income').textContent = formatCurrency(income);
+    document.getElementById('stat-total-expenses').textContent = formatCurrency(expenses);
+    document.getElementById('stat-balance').textContent = formatCurrency(netBalance);
+
+    // Period indicator labels on cards
     const periodIncElem = document.getElementById('stat-period-income');
     if (periodIncElem) {
-      periodIncElem.textContent = `${periodLabel}: ${formatCurrency(data.periodIncome)}`;
+      periodIncElem.textContent = periodLabel;
     }
 
     const periodExpElem = document.getElementById('stat-period-expenses');
     if (periodExpElem) {
-      periodExpElem.textContent = `${periodLabel}: ${formatCurrency(data.periodExpenses)}`;
+      periodExpElem.textContent = periodLabel;
     }
 
-    // Top category
+    const balanceSubElem = document.getElementById('stat-balance-sub');
+    if (balanceSubElem) {
+      balanceSubElem.textContent = `Income − Expenses (${periodLabel})`;
+    }
+
+    // Top category in the selected period (or "None" / ₹0.00 if no expenses)
     const topCatElem = document.getElementById('stat-top-category');
     if (topCatElem) {
       topCatElem.textContent = data.highestSpendingCategory || 'None';
@@ -68,7 +77,8 @@ async function loadSummary(period = 'THIS_MONTH') {
 
     const topAmtElem = document.getElementById('stat-top-amount');
     if (topAmtElem) {
-      topAmtElem.textContent = `${formatCurrency(data.highestSpendingAmount)} in period`;
+      const topAmount = data.highestSpendingAmount || 0;
+      topAmtElem.textContent = `${formatCurrency(topAmount)} in period`;
     }
   } catch (err) {
     console.error('Failed to load summary', err);

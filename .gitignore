@@ -1,9 +1,15 @@
+# ==========================================
+# Maven build outputs
+# ==========================================
 target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
-### STS ###
+# ==========================================
+# IDE & Editor Configurations
+# ==========================================
+### STS / Eclipse ###
 .apt_generated
 .classpath
 .factorypath
@@ -13,10 +19,11 @@ target/
 .sts4-userId
 
 ### IntelliJ IDEA ###
-.idea
+.idea/
 *.iws
 *.iml
 *.ipr
+out/
 
 ### NetBeans ###
 /nbproject/private/
@@ -27,11 +34,33 @@ target/
 ### VS Code ###
 .vscode/
 
-### Operating System ###
+# ==========================================
+# Operating System Files
+# ==========================================
 Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
 .DS_Store
+.Spotlight-V100
+.Trashes
 
-### FinTrack Secrets / Local configs ###
+# ==========================================
+# Log & Temporary Files
+# ==========================================
+*.log
+*.tmp
+*.bak
+*.swp
+
+# ==========================================
+# Secrets, Environment & Local Notes
+# ==========================================
 *.env
 .env.local
+.env.*.local
 application-local.properties
+application-*.properties
+!src/main/resources/application.properties
+!src/test/resources/application.properties
+Run server.md

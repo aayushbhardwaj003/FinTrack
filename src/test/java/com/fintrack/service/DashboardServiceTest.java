@@ -69,12 +69,19 @@ class DashboardServiceTest {
         DashboardSummaryResponse response = dashboardService.getSummary(2L, "THIS_MONTH");
 
         assertNotNull(response);
-        assertEquals(BigDecimal.valueOf(50000), response.getTotalIncome());
-        assertEquals(BigDecimal.valueOf(30000), response.getTotalExpenses());
-        assertEquals(BigDecimal.valueOf(20000), response.getBalance()); // Net Balance = 50000 - 30000
+        // Primary metrics represent the requested period
+        assertEquals(BigDecimal.valueOf(25000), response.getTotalIncome());
+        assertEquals(BigDecimal.valueOf(15000), response.getTotalExpenses());
+        assertEquals(BigDecimal.valueOf(10000), response.getBalance()); // Net Balance = 25000 - 15000
+        assertEquals(BigDecimal.valueOf(10000), response.getNetBalance());
+        // Period metrics
         assertEquals(BigDecimal.valueOf(25000), response.getPeriodIncome());
         assertEquals(BigDecimal.valueOf(15000), response.getPeriodExpenses());
         assertEquals(BigDecimal.valueOf(10000), response.getPeriodNet());
+        // All-time metrics
+        assertEquals(BigDecimal.valueOf(50000), response.getAllTimeIncome());
+        assertEquals(BigDecimal.valueOf(30000), response.getAllTimeExpenses());
+        assertEquals(BigDecimal.valueOf(20000), response.getAllTimeBalance());
         assertEquals("Food & Dining", response.getHighestSpendingCategory());
         assertEquals(BigDecimal.valueOf(8000), response.getHighestSpendingAmount());
     }

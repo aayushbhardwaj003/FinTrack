@@ -6,7 +6,11 @@ public class DashboardSummaryResponse {
 
     private BigDecimal totalIncome;
     private BigDecimal totalExpenses;
-    private BigDecimal balance; // Net Balance (totalIncome - totalExpenses)
+    private BigDecimal balance; // Net Balance for period (totalIncome - totalExpenses)
+    private BigDecimal netBalance; // Direct alias for balance (matches Step 4)
+    private BigDecimal allTimeIncome;
+    private BigDecimal allTimeExpenses;
+    private BigDecimal allTimeBalance;
     private BigDecimal currentMonthIncome;
     private BigDecimal currentMonthExpenses;
     private BigDecimal periodIncome;
@@ -21,6 +25,10 @@ public class DashboardSummaryResponse {
         this.totalIncome = BigDecimal.ZERO;
         this.totalExpenses = BigDecimal.ZERO;
         this.balance = BigDecimal.ZERO;
+        this.netBalance = BigDecimal.ZERO;
+        this.allTimeIncome = BigDecimal.ZERO;
+        this.allTimeExpenses = BigDecimal.ZERO;
+        this.allTimeBalance = BigDecimal.ZERO;
         this.currentMonthIncome = BigDecimal.ZERO;
         this.currentMonthExpenses = BigDecimal.ZERO;
         this.periodIncome = BigDecimal.ZERO;
@@ -37,9 +45,21 @@ public class DashboardSummaryResponse {
                                     BigDecimal periodIncome, BigDecimal periodExpenses, BigDecimal periodNet,
                                     String period, String periodLabel,
                                     String highestSpendingCategory, BigDecimal highestSpendingAmount) {
+        this(totalIncome, totalExpenses, balance, currentMonthIncome, currentMonthExpenses,
+                periodIncome, periodExpenses, periodNet, period, periodLabel,
+                highestSpendingCategory, highestSpendingAmount, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    public DashboardSummaryResponse(BigDecimal totalIncome, BigDecimal totalExpenses, BigDecimal balance,
+                                    BigDecimal currentMonthIncome, BigDecimal currentMonthExpenses,
+                                    BigDecimal periodIncome, BigDecimal periodExpenses, BigDecimal periodNet,
+                                    String period, String periodLabel,
+                                    String highestSpendingCategory, BigDecimal highestSpendingAmount,
+                                    BigDecimal allTimeIncome, BigDecimal allTimeExpenses, BigDecimal allTimeBalance) {
         this.totalIncome = totalIncome != null ? totalIncome : BigDecimal.ZERO;
         this.totalExpenses = totalExpenses != null ? totalExpenses : BigDecimal.ZERO;
         this.balance = balance != null ? balance : BigDecimal.ZERO;
+        this.netBalance = this.balance;
         this.currentMonthIncome = currentMonthIncome != null ? currentMonthIncome : BigDecimal.ZERO;
         this.currentMonthExpenses = currentMonthExpenses != null ? currentMonthExpenses : BigDecimal.ZERO;
         this.periodIncome = periodIncome != null ? periodIncome : BigDecimal.ZERO;
@@ -49,6 +69,9 @@ public class DashboardSummaryResponse {
         this.periodLabel = periodLabel;
         this.highestSpendingCategory = highestSpendingCategory != null ? highestSpendingCategory : "None";
         this.highestSpendingAmount = highestSpendingAmount != null ? highestSpendingAmount : BigDecimal.ZERO;
+        this.allTimeIncome = allTimeIncome != null ? allTimeIncome : BigDecimal.ZERO;
+        this.allTimeExpenses = allTimeExpenses != null ? allTimeExpenses : BigDecimal.ZERO;
+        this.allTimeBalance = allTimeBalance != null ? allTimeBalance : BigDecimal.ZERO;
     }
 
     public BigDecimal getTotalIncome() {
@@ -73,6 +96,40 @@ public class DashboardSummaryResponse {
 
     public void setBalance(BigDecimal balance) {
         this.balance = balance;
+        this.netBalance = balance;
+    }
+
+    public BigDecimal getNetBalance() {
+        return netBalance != null ? netBalance : balance;
+    }
+
+    public void setNetBalance(BigDecimal netBalance) {
+        this.netBalance = netBalance;
+        this.balance = netBalance;
+    }
+
+    public BigDecimal getAllTimeIncome() {
+        return allTimeIncome;
+    }
+
+    public void setAllTimeIncome(BigDecimal allTimeIncome) {
+        this.allTimeIncome = allTimeIncome;
+    }
+
+    public BigDecimal getAllTimeExpenses() {
+        return allTimeExpenses;
+    }
+
+    public void setAllTimeExpenses(BigDecimal allTimeExpenses) {
+        this.allTimeExpenses = allTimeExpenses;
+    }
+
+    public BigDecimal getAllTimeBalance() {
+        return allTimeBalance;
+    }
+
+    public void setAllTimeBalance(BigDecimal allTimeBalance) {
+        this.allTimeBalance = allTimeBalance;
     }
 
     public BigDecimal getCurrentMonthIncome() {

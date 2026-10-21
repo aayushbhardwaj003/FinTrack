@@ -19,8 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.YearMonth;
+import java.time.format.TextStyle;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Service
@@ -72,9 +77,9 @@ public class BudgetService {
 
         if (budgetRepository.existsByUserIdAndCategoryIdAndMonthAndYear(
                 userId, request.getCategoryId(), request.getMonth(), request.getYear())) {
+            String monthName = Month.of(request.getMonth()).getDisplayName(TextStyle.FULL, Locale.ENGLISH);
             throw new DuplicateResourceException(
-                    "A budget for category '" + category.getName() + "' already exists for " +
-                            request.getMonth() + "/" + request.getYear()
+                    "Budget already exists for " + category.getName() + " in " + monthName + " " + request.getYear() + "."
             );
         }
 
@@ -86,36 +91,82 @@ public class BudgetService {
     }
 
     @Transactional
-    public BudgetResponse updateBudget(Long userId, Long budgetId, BudgetRequest request) {
+    public BudgetResponse updateBudget(Long userId, Long budgetId, com.fintrack.dto.request.BudgetUpdateRequest request) {
         Budget budget = budgetRepository.findByIdAndUserId(budgetId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Budget not found or access denied for ID: " + budgetId));
 
-        Category category = categoryRepository.findByIdAvailableForUser(request.getCategoryId(), userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + request.getCategoryId()));
-
-        if (category.getType() != CategoryType.EXPENSE) {
-            throw new BadRequestException("Budgets can only be created for EXPENSE categories");
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Budget amount must be greater than 0");
         }
 
-        // If changing category or period, verify no duplicate
-        boolean isDuplicate = budgetRepository.findByUserIdAndCategoryIdAndMonthAndYear(
-                        userId, request.getCategoryId(), request.getMonth(), request.getYear())
-                .filter(existing -> !existing.getId().equals(budgetId))
-                .isPresent();
+        if (request.getCategoryId() != null && !request.getCategoryId().equals(budget.getCategory().getId())) {
+            Category category = categoryRepository.findByIdAvailableForUser(request.getCategoryId(), userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + request.getCategoryId()));
 
-        if (isDuplicate) {
-            throw new DuplicateResourceException("A budget for this category and month/year already exists");
+            if (category.getType() != CategoryType.EXPENSE) {
+                throw new BadRequestException("Budgets can only be created for EXPENSE categories");
+            }
+            budget.setCategory(category);
         }
 
-        budget.setCategory(category);
+        int targetMonth = request.getMonth() != null ? request.getMonth() : budget.getMonth();
+        int targetYear = request.getYear() != null ? request.getYear() : budget.getYear();
+
+        if (targetMonth != budget.getMonth() || targetYear != budget.getYear()) {
+            boolean isDuplicate = budgetRepository.findByUserIdAndCategoryIdAndMonthAndYear(
+                            userId, budget.getCategory().getId(), targetMonth, targetYear)
+                    .filter(existing -> !existing.getId().equals(budgetId))
+                    .isPresent();
+
+            if (isDuplicate) {
+                String monthName = Month.of(targetMonth).getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+                throw new DuplicateResourceException(
+                        "Budget already exists for " + budget.getCategory().getName() + " in " + monthName + " " + targetYear + "."
+                );
+            }
+
+            budget.setMonth(targetMonth);
+            budget.setYear(targetYear);
+        }
+
         budget.setAmount(request.getAmount());
-        budget.setMonth(request.getMonth());
-        budget.setYear(request.getYear());
 
         Budget updated = budgetRepository.save(budget);
 
         YearMonth ym = YearMonth.of(updated.getYear(), updated.getMonth());
         return buildBudgetResponse(userId, updated, ym.atDay(1), ym.atEndOfMonth());
+    }
+
+    @Transactional
+    public BudgetResponse updateBudget(Long userId, Long budgetId, BudgetRequest request) {
+        return updateBudget(userId, budgetId, new com.fintrack.dto.request.BudgetUpdateRequest(
+                request.getAmount(), request.getCategoryId(), request.getMonth(), request.getYear()
+        ));
+    }
+
+    @Transactional
+    public List<BudgetResponse> updateBudgetsBatch(Long userId, List<com.fintrack.dto.request.BudgetBatchUpdateRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<BudgetResponse> responses = new ArrayList<>();
+        for (com.fintrack.dto.request.BudgetBatchUpdateRequest item : requests) {
+            Budget budget = budgetRepository.findByIdAndUserId(item.getId(), userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Budget not found or access denied for ID: " + item.getId()));
+
+            if (item.getAmount() == null || item.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BadRequestException("Budget amount must be positive for ID: " + item.getId());
+            }
+
+            budget.setAmount(item.getAmount());
+            Budget updated = budgetRepository.save(budget);
+
+            YearMonth ym = YearMonth.of(updated.getYear(), updated.getMonth());
+            responses.add(buildBudgetResponse(userId, updated, ym.atDay(1), ym.atEndOfMonth()));
+        }
+
+        return responses;
     }
 
     @Transactional
@@ -145,7 +196,7 @@ public class BudgetService {
         if (budgetAmount.compareTo(BigDecimal.ZERO) > 0) {
             utilization = spent.divide(budgetAmount, 4, RoundingMode.HALF_UP)
                     .multiply(BigDecimal.valueOf(100))
-                    .setScale(1, RoundingMode.HALF_UP)
+                    .setScale(2, RoundingMode.HALF_UP)
                     .doubleValue();
         }
 

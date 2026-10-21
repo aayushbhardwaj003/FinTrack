@@ -65,7 +65,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
       <div>
         <h3 class="fw-bold mb-1">Monthly Budget Management</h3>
-        <p class="text-muted small mb-0">Set spending targets per expense category and monitor threshold warnings in real time</p>
+        <p class="text-muted small mb-0">Set spending targets per expense category, monitor thresholds, and log expenses directly</p>
       </div>
       <button id="btn-add-budget" class="btn btn-fintrack-primary btn-sm">
         <i class="bi bi-plus-lg me-1"></i> Create Monthly Budget
@@ -89,7 +89,7 @@
                 <option value="6">June</option>
                 <option value="7">July</option>
                 <option value="8">August</option>
-                <option value="9">September</option>
+                <option value="9" selected>September</option>
                 <option value="10">October</option>
                 <option value="11">November</option>
                 <option value="12">December</option>
@@ -115,7 +115,12 @@
         <div class="card-fintrack p-3 h-100">
           <div class="row g-2 text-center align-items-center h-100">
             <div class="col-4 border-end">
-              <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Total Budget</small>
+              <div class="d-flex align-items-center justify-content-center gap-1">
+                <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Total Budgeted</small>
+                <button id="btn-edit-total-budget" class="btn btn-link btn-sm p-0 text-primary text-decoration-none" title="Edit Total Budget for this month">
+                  <i class="bi bi-pencil-square" style="font-size: 0.85rem;"></i>
+                </button>
+              </div>
               <h5 class="fw-bold text-primary mt-1 mb-0" id="total-budgeted-amount">₹0.00</h5>
             </div>
             <div class="col-4 border-end">
@@ -130,7 +135,7 @@
         </div>
       </div>
 
-      <!-- Overall Utilization & Attention Highlights (Requirement 9) -->
+      <!-- Overall Utilization & Attention Highlights -->
       <div class="col-lg-4">
         <div class="card-fintrack p-3 h-100">
           <div class="d-flex justify-content-between align-items-center mb-1">
@@ -171,63 +176,307 @@
     </div>
   </main>
 
-  <!-- Add/Edit Budget Modal -->
-  <div class="modal fade" id="budgetModal" tabindex="-1" aria-hidden="true">
+  <!-- Create Monthly Budget Modal -->
+  <div class="modal fade" id="createBudgetModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow-lg">
         <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold" id="budgetModalTitle">Create Monthly Budget</h5>
+          <h5 class="modal-title fw-bold">Create Monthly Budget</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
-        <form id="budget-form" novalidate>
+        <form id="create-budget-form" novalidate>
           <div class="modal-body">
-            <input type="hidden" id="budget-id">
-
             <div class="mb-3">
-              <label for="budget-category" class="form-label small fw-semibold text-muted">Expense Category</label>
-              <select id="budget-category" class="form-select" required>
-                <option value="">Select Expense Category...</option>
-              </select>
-              <div class="invalid-feedback">Please select a category.</div>
+              <label class="form-label small fw-semibold text-muted mb-1">Budget Period</label>
+              <div class="row g-2">
+                <div class="col-7">
+                  <select id="create-budget-month" class="form-select" required>
+                    <option value="1">January</option>
+                    <option value="2">February</option>
+                    <option value="3">March</option>
+                    <option value="4">April</option>
+                    <option value="5">May</option>
+                    <option value="6">June</option>
+                    <option value="7">July</option>
+                    <option value="8">August</option>
+                    <option value="9" selected>September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+                  </select>
+                </div>
+                <div class="col-5">
+                  <select id="create-budget-year" class="form-select" required>
+                    <option value="2024">2024</option>
+                    <option value="2025">2025</option>
+                    <option value="2026" selected>2026</option>
+                    <option value="2027">2027</option>
+                  </select>
+                </div>
+              </div>
             </div>
 
             <div class="mb-3">
-              <label for="budget-amount" class="form-label small fw-semibold text-muted">Monthly Limit (₹)</label>
+              <label for="create-budget-category" class="form-label small fw-semibold text-muted">Expense Category</label>
+              <select id="create-budget-category" class="form-select" required>
+                <option value="">Select Expense Category...</option>
+              </select>
+              <div class="invalid-feedback" id="create-budget-category-feedback">Please select an expense category.</div>
+              <div class="d-flex justify-content-between align-items-center mt-2">
+                <span class="small text-muted">Don't see your category?</span>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" id="btn-open-create-category-modal">
+                  <i class="bi bi-plus-circle me-1"></i> Create New Expense Category
+                </button>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="create-budget-amount" class="form-label small fw-semibold text-muted">Budget Amount (₹)</label>
               <div class="input-group">
                 <span class="input-group-text bg-white">₹</span>
-                <input type="number" step="0.01" min="1" class="form-control" id="budget-amount" placeholder="e.g. 10000" required>
+                <input type="number" step="0.01" min="0.01" class="form-control" id="create-budget-amount" placeholder="e.g. 5000" required>
               </div>
               <div class="invalid-feedback">Please enter a valid positive budget amount.</div>
             </div>
+          </div>
+          <div class="modal-footer border-top">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="save-create-budget-btn" class="btn btn-fintrack-primary btn-sm px-3">
+              Create Budget
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
-            <div class="row g-2">
-              <div class="col-7">
-                <label for="budget-modal-month" class="form-label small fw-semibold text-muted">Month</label>
-                <select id="budget-modal-month" class="form-select" required>
-                  <option value="1">January</option>
-                  <option value="2">February</option>
-                  <option value="3">March</option>
-                  <option value="4">April</option>
-                  <option value="5">May</option>
-                  <option value="6">June</option>
-                  <option value="7">July</option>
-                  <option value="8">August</option>
-                  <option value="9">September</option>
-                  <option value="10">October</option>
-                  <option value="11">November</option>
-                  <option value="12">December</option>
-                </select>
+  <!-- Create Expense Category Modal -->
+  <div class="modal fade" id="createCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold">Create Expense Category</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="quick-create-category-form" novalidate>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="new-category-name" class="form-label small fw-semibold text-muted">Category Name</label>
+              <input type="text" class="form-control" id="new-category-name" placeholder="e.g. Gym, Subscriptions" maxlength="50" required>
+              <div class="invalid-feedback" id="new-category-name-feedback">Please enter a valid category name.</div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold text-muted mb-1">Type</label>
+              <div class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                <span class="fw-semibold text-dark">EXPENSE</span>
+                <span class="badge badge-expense">EXPENSE</span>
               </div>
-              <div class="col-5">
-                <label for="budget-modal-year" class="form-label small fw-semibold text-muted">Year</label>
-                <input type="number" class="form-control" id="budget-modal-year" required>
+              <div class="form-text small text-muted">Budgets can only be configured for Expense categories.</div>
+            </div>
+          </div>
+          <div class="modal-footer border-top">
+            <button type="button" class="btn btn-secondary btn-sm" id="cancel-create-category-btn">Cancel</button>
+            <button type="submit" id="save-new-category-btn" class="btn btn-fintrack-primary btn-sm px-3">
+              Create Category
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Monthly Budget Modal -->
+  <div class="modal fade" id="editBudgetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold">Edit Monthly Budget</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="edit-budget-form" novalidate>
+          <div class="modal-body">
+            <input type="hidden" id="edit-budget-id">
+
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Category</label>
+                <div class="p-2 rounded bg-light border fw-bold text-dark fs-6" id="edit-budget-category-display">
+                  Food
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Budget Period</label>
+                <div class="p-2 rounded bg-light border text-muted small fw-medium" id="edit-budget-period-display">
+                  September 2026
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="edit-budget-amount" class="form-label small fw-semibold text-muted">Budget Amount</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white">₹</span>
+                <input type="number" step="0.01" min="0.01" class="form-control fw-bold" id="edit-budget-amount" required>
+              </div>
+              <div class="invalid-feedback">Please enter a valid positive budget amount greater than 0.</div>
+            </div>
+
+            <div class="p-3 rounded bg-light border mb-2">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small">Current Spent</span>
+                <strong class="text-danger" id="edit-budget-spent-display">₹0.00</strong>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                <span class="small fw-semibold text-muted">New Remaining</span>
+                <strong class="fs-6" id="edit-budget-remaining-display">₹0.00</strong>
               </div>
             </div>
           </div>
           <div class="modal-footer border-top">
             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" id="save-budget-btn" class="btn btn-fintrack-primary btn-sm px-3">
-              Save Budget
+            <button type="submit" id="save-edit-budget-btn" class="btn btn-fintrack-primary btn-sm px-3">
+              Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Total Monthly Budget Modal -->
+  <div class="modal fade" id="editTotalBudgetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold">
+            <i class="bi bi-pencil-square text-primary me-2"></i>Edit Total Monthly Budget
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="edit-total-budget-form" novalidate>
+          <div class="modal-body">
+            <!-- Period & Current Total Header -->
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Budget Period</label>
+                <div class="p-2 rounded bg-light border text-dark fw-bold" id="edit-total-period-display">
+                  September 2026
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Current Total Budgeted</label>
+                <div class="p-2 rounded bg-light border text-primary fw-bold fs-6" id="edit-total-current-display">
+                  ₹0.00
+                </div>
+              </div>
+            </div>
+
+            <!-- Target Total Input & Quick Actions -->
+            <div class="card p-3 bg-light border mb-3">
+              <label for="edit-total-target-amount" class="form-label small fw-semibold text-dark mb-1">
+                New Target Total Budget (₹)
+              </label>
+              <div class="input-group mb-2">
+                <span class="input-group-text bg-white fw-bold">₹</span>
+                <input type="number" step="0.01" min="0.01" class="form-control fw-bold fs-5" id="edit-total-target-amount" placeholder="e.g. 50000" required>
+                <button type="button" class="btn btn-outline-primary" id="btn-distribute-total-budget" title="Scale all category budgets proportionally to match target total">
+                  <i class="bi bi-calculator me-1"></i> Distribute Proportionally
+                </button>
+              </div>
+              <div class="small text-muted">
+                <i class="bi bi-info-circle me-1"></i> Enter a target total and click <strong>Distribute Proportionally</strong>, or manually adjust individual category amounts below.
+              </div>
+            </div>
+
+            <!-- Category Allocations List -->
+            <div class="mb-2">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0 text-dark">Category Allocations</h6>
+                <div class="small">
+                  <span class="text-muted">Total Allocated: </span>
+                  <strong class="fs-6 text-primary" id="edit-total-allocated-sum">₹0.00</strong>
+                </div>
+              </div>
+              <div class="table-responsive border rounded" style="max-height: 280px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead class="table-light sticky-top">
+                    <tr>
+                      <th class="ps-3">Category</th>
+                      <th class="text-end">Current Spent</th>
+                      <th class="text-end" style="width: 200px;">Budget Amount (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="edit-total-categories-tbody">
+                    <!-- Populated dynamically via JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-top d-flex justify-content-between">
+            <div class="small text-muted" id="edit-total-diff-indicator"></div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" id="save-total-budget-btn" class="btn btn-fintrack-primary btn-sm px-4">
+                Save Total Budget
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Expense Directly to Budget Modal -->
+  <div class="modal fade" id="addExpenseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold">
+            <i class="bi bi-plus-circle text-danger me-2"></i>Add Expense to Budget
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="add-expense-form" novalidate>
+          <div class="modal-body">
+            <input type="hidden" id="expense-budget-id">
+            <input type="hidden" id="expense-category-id">
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold text-muted mb-1">Category & Type</label>
+              <div class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-dark fs-6" id="expense-category-name-display">Food</span>
+                <span class="badge badge-expense">EXPENSE</span>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="expense-amount" class="form-label small fw-semibold text-muted">Amount (₹)</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white">₹</span>
+                <input type="number" step="0.01" min="0.01" class="form-control" id="expense-amount" placeholder="e.g. 500" required>
+              </div>
+              <div class="invalid-feedback">Please enter a valid positive expense amount.</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="expense-date" class="form-label small fw-semibold text-muted">Transaction Date</label>
+              <input type="date" class="form-control" id="expense-date" required>
+              <div class="form-text small text-muted" id="expense-date-help">Date must belong to the budget period.</div>
+              <div class="invalid-feedback" id="expense-date-feedback">Please select a valid date within the budget month.</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="expense-description" class="form-label small fw-semibold text-muted">Description</label>
+              <input type="text" class="form-control" id="expense-description" placeholder="e.g. Lunch at restaurant, Groceries" maxlength="255">
+              <div class="form-text small text-muted">Optional note about this expense.</div>
+            </div>
+          </div>
+          <div class="modal-footer border-top">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="save-expense-btn" class="btn btn-danger btn-sm px-3">
+              <i class="bi bi-plus-lg me-1"></i> Add Expense
             </button>
           </div>
         </form>
@@ -237,16 +486,22 @@
 
   <!-- Delete Budget Confirmation Modal -->
   <div class="modal fade" id="deleteBudgetModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content border-0 shadow-lg text-center p-3">
-        <div class="stat-icon expense mx-auto my-2">
-          <i class="bi bi-trash3-fill fs-3"></i>
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg p-3">
+        <div class="text-center">
+          <div class="stat-icon expense mx-auto my-2">
+            <i class="bi bi-trash3-fill fs-3"></i>
+          </div>
+          <h5 class="fw-bold mt-2">Delete Monthly Budget?</h5>
+          <p class="text-muted small mb-3">Are you sure you want to delete this monthly budget target?</p>
         </div>
-        <h5 class="fw-bold mt-2">Delete Budget?</h5>
-        <p class="text-muted small mb-4">Are you sure you want to delete this budget limit?</p>
-        <div class="d-flex justify-content-center gap-2">
+        <div class="alert alert-info py-2 px-3 small mb-4 text-start rounded">
+          <i class="bi bi-info-circle-fill text-primary me-1"></i>
+          <strong>Important:</strong> Deleting the budget will not delete any transactions associated with this category. All existing transaction records remain untouched.
+        </div>
+        <div class="d-flex justify-content-end gap-2">
           <button type="button" class="btn btn-light btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" id="confirm-budget-delete-btn" class="btn btn-danger btn-sm px-3">Delete</button>
+          <button type="button" id="confirm-budget-delete-btn" class="btn btn-danger btn-sm px-3">Delete Budget</button>
         </div>
       </div>
     </div>

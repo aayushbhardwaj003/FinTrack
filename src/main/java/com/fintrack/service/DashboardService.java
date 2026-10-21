@@ -36,16 +36,37 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public DashboardSummaryResponse getSummary(Long userId, String periodStr) {
+        PeriodRange periodRange = resolvePeriodRange(periodStr);
+
         // Overall all-time metrics
-        BigDecimal totalIncome = transactionRepository.sumAmountByUserIdAndType(userId, TransactionType.INCOME);
-        if (totalIncome == null) totalIncome = BigDecimal.ZERO;
+        BigDecimal allTimeIncome = transactionRepository.sumAmountByUserIdAndType(userId, TransactionType.INCOME);
+        if (allTimeIncome == null) allTimeIncome = BigDecimal.ZERO;
 
-        BigDecimal totalExpenses = transactionRepository.sumAmountByUserIdAndType(userId, TransactionType.EXPENSE);
-        if (totalExpenses == null) totalExpenses = BigDecimal.ZERO;
+        BigDecimal allTimeExpenses = transactionRepository.sumAmountByUserIdAndType(userId, TransactionType.EXPENSE);
+        if (allTimeExpenses == null) allTimeExpenses = BigDecimal.ZERO;
 
-        BigDecimal balance = totalIncome.subtract(totalExpenses);
+        BigDecimal allTimeBalance = allTimeIncome.subtract(allTimeExpenses);
 
-        // Current month metrics
+        // Selected period metrics (or all-time if ALL_TIME is selected)
+        BigDecimal periodIncome;
+        BigDecimal periodExpenses;
+
+        if (periodRange.isAllTime()) {
+            periodIncome = allTimeIncome;
+            periodExpenses = allTimeExpenses;
+        } else {
+            periodIncome = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
+                    userId, TransactionType.INCOME, periodRange.startDate, periodRange.endDate);
+            if (periodIncome == null) periodIncome = BigDecimal.ZERO;
+
+            periodExpenses = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
+                    userId, TransactionType.EXPENSE, periodRange.startDate, periodRange.endDate);
+            if (periodExpenses == null) periodExpenses = BigDecimal.ZERO;
+        }
+
+        BigDecimal periodNet = periodIncome.subtract(periodExpenses);
+
+        // Current month metrics (for reference)
         LocalDate now = LocalDate.now();
         YearMonth currentYm = YearMonth.from(now);
         LocalDate startOfMonth = currentYm.atDay(1);
@@ -59,21 +80,14 @@ public class DashboardService {
                 userId, TransactionType.EXPENSE, startOfMonth, endOfMonth);
         if (currentMonthExpenses == null) currentMonthExpenses = BigDecimal.ZERO;
 
-        // Selected period metrics
-        PeriodRange periodRange = resolvePeriodRange(periodStr);
-        BigDecimal periodIncome = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
-                userId, TransactionType.INCOME, periodRange.startDate, periodRange.endDate);
-        if (periodIncome == null) periodIncome = BigDecimal.ZERO;
-
-        BigDecimal periodExpenses = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
-                userId, TransactionType.EXPENSE, periodRange.startDate, periodRange.endDate);
-        if (periodExpenses == null) periodExpenses = BigDecimal.ZERO;
-
-        BigDecimal periodNet = periodIncome.subtract(periodExpenses);
-
-        // Highest spending category in period (or all-time fallback)
-        List<Object[]> categorySpending = transactionRepository.findCategorySpendingByUserIdAndDateRange(
-                userId, periodRange.startDate, periodRange.endDate);
+        // Highest spending category in period (strictly period-specific - NO fallback to all-time)
+        List<Object[]> categorySpending;
+        if (periodRange.isAllTime()) {
+            categorySpending = transactionRepository.findCategorySpendingByUserId(userId);
+        } else {
+            categorySpending = transactionRepository.findCategorySpendingByUserIdAndDateRange(
+                    userId, periodRange.startDate, periodRange.endDate);
+        }
 
         String highestCategory = "None";
         BigDecimal highestAmount = BigDecimal.ZERO;
@@ -82,21 +96,13 @@ public class DashboardService {
             Object[] top = categorySpending.get(0);
             highestCategory = (String) top[1];
             highestAmount = (BigDecimal) top[2];
-        } else {
-            // Fallback to all-time top category if period is empty
-            List<Object[]> allTimeSpending = transactionRepository.findCategorySpendingByUserIdAndDateRange(
-                    userId, LocalDate.of(2000, 1, 1), endOfMonth);
-            if (!allTimeSpending.isEmpty()) {
-                Object[] top = allTimeSpending.get(0);
-                highestCategory = (String) top[1];
-                highestAmount = (BigDecimal) top[2];
-            }
         }
 
+        // Primary totalIncome, totalExpenses, and balance reflect the SELECTED PERIOD
         return new DashboardSummaryResponse(
-                totalIncome,
-                totalExpenses,
-                balance,
+                periodIncome,       // totalIncome for selected period
+                periodExpenses,     // totalExpenses for selected period
+                periodNet,          // balance / netBalance for selected period
                 currentMonthIncome,
                 currentMonthExpenses,
                 periodIncome,
@@ -105,7 +111,10 @@ public class DashboardService {
                 periodRange.periodCode,
                 periodRange.displayLabel,
                 highestCategory,
-                highestAmount
+                highestAmount,
+                allTimeIncome,
+                allTimeExpenses,
+                allTimeBalance
         );
     }
 
@@ -164,21 +173,20 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public List<CategorySpendingResponse> getCategorySpending(Long userId, String periodStr, Integer month, Integer year) {
-        LocalDate startDate;
-        LocalDate endDate;
-
+        List<Object[]> results;
         if (month != null && year != null) {
             YearMonth ym = YearMonth.of(year, month);
-            startDate = ym.atDay(1);
-            endDate = ym.atEndOfMonth();
+            results = transactionRepository.findCategorySpendingByUserIdAndDateRange(
+                    userId, ym.atDay(1), ym.atEndOfMonth());
         } else {
             PeriodRange range = resolvePeriodRange(periodStr);
-            startDate = range.startDate;
-            endDate = range.endDate;
+            if (range.isAllTime()) {
+                results = transactionRepository.findCategorySpendingByUserId(userId);
+            } else {
+                results = transactionRepository.findCategorySpendingByUserIdAndDateRange(
+                        userId, range.startDate, range.endDate);
+            }
         }
-
-        List<Object[]> results = transactionRepository.findCategorySpendingByUserIdAndDateRange(
-                userId, startDate, endDate);
 
         BigDecimal totalSpending = BigDecimal.ZERO;
         for (Object[] row : results) {
@@ -210,16 +218,19 @@ public class DashboardService {
         List<FinancialInsightResponse> insights = new ArrayList<>();
         PeriodRange periodRange = resolvePeriodRange(periodStr);
 
-        LocalDate startDate = periodRange.startDate;
-        LocalDate endDate = periodRange.endDate;
-
         // 1. Income vs Expense & Savings Rate
-        BigDecimal income = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
-                userId, TransactionType.INCOME, startDate, endDate);
+        BigDecimal income;
+        BigDecimal expenses;
+        if (periodRange.isAllTime()) {
+            income = transactionRepository.sumAmountByUserIdAndType(userId, TransactionType.INCOME);
+            expenses = transactionRepository.sumAmountByUserIdAndType(userId, TransactionType.EXPENSE);
+        } else {
+            income = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
+                    userId, TransactionType.INCOME, periodRange.startDate, periodRange.endDate);
+            expenses = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
+                    userId, TransactionType.EXPENSE, periodRange.startDate, periodRange.endDate);
+        }
         if (income == null) income = BigDecimal.ZERO;
-
-        BigDecimal expenses = transactionRepository.sumAmountByUserIdAndTypeAndDateRange(
-                userId, TransactionType.EXPENSE, startDate, endDate);
         if (expenses == null) expenses = BigDecimal.ZERO;
 
         BigDecimal netSavings = income.subtract(expenses);
@@ -266,8 +277,13 @@ public class DashboardService {
         }
 
         // 2. Top Expense Category & % Share
-        List<Object[]> categorySpending = transactionRepository.findCategorySpendingByUserIdAndDateRange(
-                userId, startDate, endDate);
+        List<Object[]> categorySpending;
+        if (periodRange.isAllTime()) {
+            categorySpending = transactionRepository.findCategorySpendingByUserId(userId);
+        } else {
+            categorySpending = transactionRepository.findCategorySpendingByUserIdAndDateRange(
+                    userId, periodRange.startDate, periodRange.endDate);
+        }
 
         if (!categorySpending.isEmpty() && expenses.compareTo(BigDecimal.ZERO) > 0) {
             Object[] top = categorySpending.get(0);
@@ -354,6 +370,10 @@ public class DashboardService {
         LocalDate now = LocalDate.now();
         YearMonth currentYm = YearMonth.from(now);
 
+        if ("ALL_TIME".equalsIgnoreCase(periodStr)) {
+            return new PeriodRange("ALL_TIME", "All Time", null, null);
+        }
+
         if (periodStr == null || periodStr.trim().isEmpty() || "THIS_MONTH".equalsIgnoreCase(periodStr)) {
             return new PeriodRange("THIS_MONTH", "This Month", currentYm.atDay(1), currentYm.atEndOfMonth());
         }
@@ -393,6 +413,10 @@ public class DashboardService {
             this.displayLabel = displayLabel;
             this.startDate = startDate;
             this.endDate = endDate;
+        }
+
+        boolean isAllTime() {
+            return "ALL_TIME".equalsIgnoreCase(periodCode) || (startDate == null && endDate == null);
         }
     }
 }

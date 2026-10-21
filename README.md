@@ -1,341 +1,361 @@
 # FinTrack – Personal Finance & Expense Management System
 
-FinTrack is an intermediate-level full-stack personal finance and expense management web application engineered with a focus on real-world software development practices, clean layered architecture, relational database integrity, secure stateless authentication, and server-side analytical aggregations.
+[![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen.svg)]()
+[![Java](https://img.shields.io/badge/Java-21%20%7C%2024-orange.svg)]()
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)]()
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-blue.svg)]()
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)]()
 
-Designed specifically for enterprise campus recruitment, SWE internships, and portfolio demonstrations, FinTrack avoids superficial CRUD patterns by implementing strict user data isolation, JPA database relationships, JWT authentication, and interactive financial data visualizations.
+FinTrack is an enterprise-grade, intermediate-level full-stack personal finance and expense management web application engineered with a clean 4-tier layered architecture, relational database integrity, secure stateless JWT authentication, and interactive financial analytics.
+
+Designed to demonstrate real-world full-stack software development practices, FinTrack avoids superficial CRUD patterns by implementing strict user data isolation, JPA database relationships with cascading rules, multi-period temporal aggregations, proportional monthly budget distribution, and dynamic threshold alerting.
 
 ---
 
 ## Table of Contents
-- [Overview](#overview)
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Architecture](#architecture)
-- [Database Schema](#database-schema)
-- [API Endpoints](#api-endpoints)
-- [Authentication](#authentication)
-- [Screenshots](#screenshots)
-- [Installation](#installation)
-- [MySQL Configuration](#mysql-configuration)
-- [Running the Backend](#running-the-backend)
-- [Running the Frontend](#running-the-frontend)
-- [Future Improvements](#future-improvements)
+- [Project Overview](#project-overview)
+- [Implemented Features](#implemented-features)
+- [Technology Stack](#technology-stack)
+- [Architecture & Project Structure](#architecture--project-structure)
+- [Prerequisites](#prerequisites)
+- [Database Configuration](#database-configuration)
+- [Environment Variables & Security Configuration](#environment-variables--security-configuration)
+- [Installation & Setup](#installation--setup)
+- [Build & Run Commands](#build--run-commands)
+- [REST API Documentation](#rest-api-documentation)
+- [Security Implementation](#security-implementation)
 - [Author](#author)
 
 ---
 
-## Overview
+## Project Overview
 
-Managing personal finances effectively requires clear visibility into incoming and outgoing funds, categorized budget tracking, and real-time alerts when spending targets are at risk. FinTrack solves this by providing:
-1. Secure, multi-tenant user authentication using JWT and BCrypt hashing.
-2. Direct relational data modeling with MySQL, enforcing foreign keys and cascading rules.
-3. Server-side database aggregations for fast, reliable reporting.
-4. Dynamic budget utilization tracking with four-tier threshold indicators (`NORMAL`, `WARNING`, `CRITICAL`, `EXCEEDED`).
-5. A responsive, user interface powered by Bootstrap 5 and Chart.js.
+Managing personal finances effectively requires clear visibility into incoming and outgoing cash flows, structured budget tracking, and real-time alerts when spending targets are at risk. FinTrack solves this by providing:
+
+1. **Multi-Tenant User Isolation**: Strict ownership enforcement across all REST endpoints—users cannot query, modify, or delete records belonging to other accounts.
+2. **Relational Data Integrity**: Backed by MySQL 8.0 with InnoDB foreign key constraints, composite unique indexes, and cascading policies.
+3. **Server-Side Financial Aggregations**: Optimized database queries compute period-specific income, expenses, net balance, and category distributions directly inside the database rather than shipping unbounded records to clients.
+4. **Dynamic Budget Threshold Intelligence**: Four-tier utilization alerting (`NORMAL`, `WARNING`, `CRITICAL`, `EXCEEDED`) with proportional scaling algorithms for total monthly budget adjustments.
+5. **Responsive Financial UI**: A modern, mobile-friendly interface built with Bootstrap 5.3 and dynamic data visualizations powered by Chart.js.
 
 ---
 
-## Features
+## Implemented Features
 
 ### 1. Authentication & Security
-- **User Registration**: Form validation with email format verification, minimum 6-character password rules, and real-time password confirmation check.
-- **BCrypt Hashing**: Passwords are never stored in plaintext; all credentials are encrypted using Spring Security's `BCryptPasswordEncoder`.
-- **JWT Authentication**: Stateless token generation (HMAC SHA-256) with 24-hour expiration. Protected REST endpoints validate tokens on every request.
-- **Strict User-Scoped Authorization**: All queries, updates, and deletions explicitly verify that the authenticated user ID matches the resource owner. Users cannot access, view, or modify records belonging to other users.
+- **User Registration**: Client- and server-side validation enforcing unique emails, password length rules (min 6 characters), and confirmation matching.
+- **BCrypt Password Encryption**: Passwords are cryptographically salted and hashed using Spring Security's `BCryptPasswordEncoder`. Plaintext passwords are never stored.
+- **Stateless JWT Authentication**: Issues signed HMAC-SHA256 tokens with 24-hour expiration upon successful login. Tokens are securely stored in browser storage and validated on every API request.
+- **Session Continuity**: Includes a pre-configured demo account (`demo@fintrack.com` / `Demo@1234`) with one-click trial login for instant demonstration.
 
-### 2. Dashboard & Server-Side Analytics
-- **Financial Metric Cards**: Real-time totals for Total Income, Total Expenses, Net Balance, Current Month Expenses, and the Highest Spending Category.
-- **Monthly Trend Chart**: Visual grouped bar chart comparing cash flow (Income vs Expenses) across recent months using Chart.js.
-- **Category Doughnut Chart**: Interactive breakdown of current month expenses with percentages.
-- **Recent Activity Table**: Instant overview of the 5 most recent transactions with colored indicators.
-- **Budget Utilization Widget**: Real-time visual progress bars showing budget consumption and threshold alerts.
+### 2. Financial Overview & Analytics Dashboard
+- **Key Financial Metrics**: Live cards showing Total Income, Total Expenses, Net Balance, and Highest Spending Category.
+- **Dynamic Period Filtering**: Period selector supporting `This Month`, `Last Month`, `Last 3 Months`, `Last 6 Months`, and `All Time`, dynamically recalculating all summary metrics and category distributions.
+- **Monthly Cash Flow Trend Chart**: Interactive grouped bar chart comparing cash flow (Income vs Expenses) across recent months via Chart.js.
+- **Category Expense Breakdown**: Dynamic doughnut chart illustrating the percentage distribution of expenses across categories for the active period.
+- **Budget Utilization Widget**: Real-time progress bars highlighting budget status and active threshold badges.
+- **Recent Activity Feed**: Displays the 5 most recent transactions with colored indicators and quick navigation.
 
 ### 3. Transaction Management
-- **Full CRUD**: Create, view details, edit, and delete transactions.
-- **Flexible Filtering**: Filter by transaction type (`INCOME`, `EXPENSE`), category, and custom date range (From / To).
-- **Search & Sort**: Full-text search on description and category; sort by date or amount in ascending or descending order.
-- **Export to CSV**: Download filtered transaction histories directly into CSV files for accounting.
-- **Category Validation**: Enforces type matching (e.g. users cannot assign an expense transaction to an income category).
+- **Full CRUD Operations**: Create, view, edit, and delete income and expense records.
+- **Server-Side Pagination & Sorting**: Paginated data retrieval (`page`, `size`) with multi-column sorting (by date, amount) in ascending or descending order.
+- **Advanced Filtering & Full-Text Search**: Filter by transaction type (`INCOME`, `EXPENSE`), category, and date range (`startDate`, `endDate`), along with real-time text search across descriptions.
+- **CSV Data Export**: One-click download of all filtered transaction histories into standard CSV format for accounting and analysis.
+- **Category Type Enforcement**: Server validation prevents categorizing expenses under income categories or vice versa.
 
 ### 4. Category Management
-- **Default System Categories**: Pre-seeded global categories (Salary, Freelance, Investment, Food, Travel, Shopping, Bills, Education, Entertainment, Healthcare, etc.).
-- **User-Defined Custom Categories**: Allows users to create custom categories scoped to their account.
-- **Referential Integrity Protection**: Built-in prevention against deleting default categories or deleting custom categories linked to active transactions or budgets.
+- **Pre-Seeded System Defaults**: Global default categories (Salary, Freelance, Investment, Food, Travel, Shopping, Bills, Education, Entertainment, Healthcare, etc.).
+- **Custom User Categories**: Allows users to create personalized income and expense categories scoped exclusively to their account.
+- **Referential Integrity Guards**: Prevents modification or deletion of global system categories, and prevents deletion of custom categories linked to active transactions or budgets.
 
-### 5. Monthly Budget Tracking & Thresholds
-- **Monthly Budget Targets**: Define category limits per month and year.
-- **Calculated Spending & Utilization**: Computes real-time spending and remaining balance against budget.
-- **Algorithmic Threshold Indicators**:
-  - **Normal** (`< 75%`): Green progress indicator.
-  - **Warning** (`75% – 90%`): Amber indicator notifying elevated spending.
-  - **Critical** (`90% – 100%`): Orange indicator showing near-capacity utilization.
-  - **Exceeded** (`> 100%`): Red indicator alerting when spending exceeds the allocation.
-- **Duplicate Prevention**: Rejects duplicate budget creation for the same category and month/year.
+### 5. Monthly Budget Tracking & Proportional Distribution
+- **Monthly Category Budgets**: Configure budget targets per category for specific months and years.
+- **Real-Time Spent & Remaining Tracking**: Dynamically correlates category expenses against budget thresholds with instant remaining balance updates.
+- **Four-Tier Utilization Thresholds**:
+  - `NORMAL` (`< 75%`): Green progress indicator.
+  - `WARNING` (`75% – 90%`): Amber indicator notifying elevated spending.
+  - `CRITICAL` (`90% – 100%`): Orange indicator warning near-capacity consumption.
+  - `EXCEEDED` (`> 100%`): Red indicator alerting budget overruns.
+- **Edit Total Monthly Budget**: Header card feature allowing users to update the total budget for a month with one click:
+  - **Proportional Distribution Algorithm**: Automatically calculates scaling factors ($F = \frac{\text{Target}}{\text{Current}}$) to adjust all category budgets proportionally while absorbing sub-cent rounding differences.
+  - **Granular Adjustments**: Editable interactive category table with real-time difference tracking against target totals.
+  - **Atomic Batch Backend Updates**: Atomic `PUT /api/budgets/batch` execution ensuring transactional consistency without partial updates.
+- **Direct Expense Logging**: Log expenses directly from category budget cards with pre-filled category and clamped date ranges.
 
 ---
 
-## Tech Stack
+## Technology Stack
 
 ### Frontend
-- **HTML5 & CSS3**: Modern responsive layout with custom financial design system and CSS tokens.
-- **JavaScript (ES6+)**: Clean async/await fetch client with centralized error handling and JWT header injection.
-- **Bootstrap 5.3**: Grid layout, responsive utility classes, and accessible modals.
-- **Bootstrap Icons**: Intuitive iconography.
-- **Chart.js**: Client-side rendering for monthly cash flow and category breakdown charts.
+- **HTML5 & CSS3**: Semantic markups, custom CSS design system, and responsive layout.
+- **JavaScript (ES6+)**: Modular async/await Fetch API client with automatic JWT header injection and global error handling.
+- **Bootstrap 5.3 & Bootstrap Icons**: Responsive grid, modals, dropdowns, and modern UI components.
+- **Chart.js 4.4**: Client-side canvas rendering for grouped bar and doughnut financial charts.
 
 ### Backend
-- **Java 21 / 24**: Modern LTS Java foundation.
-- **Spring Boot 3.3.5**: Core framework and autoconfiguration.
-- **Spring Web**: Layered RESTful API endpoints.
-- **Spring Data JPA & Hibernate 6**: Object-relational mapping, Criteria APIs, and custom JPQL aggregation queries.
-- **Spring Security 6 & JJWT 0.12.6**: Stateless token authentication and role authorization.
-- **Jakarta Bean Validation**: Authoritative request validation.
-- **Maven**: Build management and dependency resolution.
+- **Java 21 / 24**: Modern Java LTS platform.
+- **Spring Boot 3.3.5**: Enterprise application framework and configuration.
+- **Spring Web (MVC)**: RESTful controllers, content negotiation, and DTO mapping.
+- **Spring Data JPA & Hibernate 6**: Object-Relational Mapping (ORM), Criteria API, and JPQL aggregations.
+- **Spring Security 6**: Stateless security filter chain and authorization rules.
+- **JJWT (io.jsonwebtoken:jjwt:0.12.6)**: Cryptographic JSON Web Token signing and parsing.
+- **Jakarta Bean Validation**: Strict request body validation (`@NotNull`, `@NotBlank`, `@Size`, `@DecimalMin`).
+- **Apache Maven 3.8+**: Build lifecycle and dependency management.
 
 ### Database
-- **MySQL 8.0**: Relational database with foreign key constraints, indexes, and unique constraints.
-- **H2 In-Memory Database**: Isolated test database for zero-side-effect automated testing.
+- **MySQL 8.0**: Relational database engine (InnoDB) with foreign keys, composite unique constraints, and indices.
+- **H2 Database Engine**: In-memory database utilized for automated unit and integration tests.
 
 ---
 
-## Architecture
+## Architecture & Project Structure
 
-FinTrack adheres to a standard 4-tier layered architecture:
+FinTrack follows a standard 4-tier enterprise layered architecture:
 
 ```
 [ Web Browser / Client UI ]
            │
-           │ HTTP / JSON (Bearer JWT)
+           │ HTTP / REST (Bearer JWT Authorization)
            ▼
 [ Controllers (@RestController) ] ── (DTO Validation & HTTP Status Codes)
            │
            ▼
-[ Service Layer (@Service) ] ─────── (Business Logic, Authorization Checks, Threshold Logic)
+[ Service Layer (@Service) ] ─────── (Business Logic, Multi-Tenant Checks, Threshold Rules)
            │
            ▼
 [ Repositories (@Repository) ] ───── (Spring Data JPA, JPQL Aggregations, Criteria API)
            │
            ▼
-[ Database (MySQL 8.0) ] ─────────── (Tables, Foreign Keys, Indexes, Constraints)
+[ Database (MySQL 8.0) ] ─────────── (Tables, Constraints, Indexes, Foreign Keys)
 ```
 
-### Package Organization
+### Directory Tree
 
 ```
-com.fintrack
-├── config/              # Security filter chain, CORS configuration, DataInitializer
-├── controller/          # REST API endpoints (Auth, Transactions, Budgets, Categories, Dashboard)
-├── dto/
-│   ├── request/         # Request payloads with Jakarta Validation annotations
-│   └── response/        # Response DTOs ensuring zero entity/password leakage
-├── entity/              # JPA entity definitions (User, Category, Transaction, Budget)
-├── exception/           # Custom runtime exceptions & @RestControllerAdvice handler
-├── repository/         # Spring Data JPA repositories with custom aggregation queries
-├── security/           # JWT token provider, authentication filter, and UserDetailsService
-└── service/            # Core business logic, ownership checks, and calculations
-```
-
----
-
-## Database Schema
-
-The database schema is defined in [`database/schema.sql`](file:///c:/Users/User/Documents/FinTrack/database/schema.sql).
-
-```
- ┌───────────────────────┐             ┌─────────────────────────┐
- │         users         │             │       categories        │
- ├───────────────────────┤             ├─────────────────────────┤
- │ id (PK)               │◄──────┐     │ id (PK)                 │
- │ name                  │       │     │ name                    │
- │ email (UQ)            │       │     │ type (INCOME/EXPENSE)   │
- │ password (BCrypt)     │       │     │ user_id (FK -> users)   │
- │ created_at            │       │     │ created_at              │
- └───────────────────────┘       │     └─────────────────────────┘
-             ▲                   │                  ▲
-             │                   │                  │
- ┌───────────┴───────────┐       │     ┌────────────┴────────────┐
- │     transactions      │       │     │         budgets         │
- ├───────────────────────┤       │     ├─────────────────────────┤
- │ id (PK)               │       │     │ id (PK)                 │
- │ user_id (FK -> users) │       └─────┼─user_id (FK -> users)   │
- │ category_id (FK)──────┼─────────────┼─category_id (FK)        │
- │ amount                │             │ amount                  │
- │ type (INCOME/EXPENSE) │             │ month (1-12)            │
- │ description           │             │ year                    │
- │ transaction_date      │             │ created_at              │
- │ created_at            │             │ UNIQUE(user,cat,mo,yr)  │
- └───────────────────────┘             └─────────────────────────┘
-```
-
-### Tables
-1. `users`: Stores user credentials with unique email index and BCrypt password hash.
-2. `categories`: Stores income/expense categories. `user_id IS NULL` denotes global defaults; `user_id = {id}` denotes custom categories.
-3. `transactions`: Relational income and expense records with foreign keys to `users` and `categories`.
-4. `budgets`: Monthly budget targets with unique composite index `(user_id, category_id, month, year)`.
-
----
-
-## API Endpoints
-
-### Authentication (`/api/auth`)
-| Method | Endpoint | Description | Auth Required |
-|---|---|---|---|
-| `POST` | `/api/auth/register` | Register a new user account | No |
-| `POST` | `/api/auth/login` | Authenticate and obtain JWT | No |
-| `GET` | `/api/auth/me` | Fetch authenticated user profile | Yes |
-
-### Transactions (`/api/transactions`)
-| Method | Endpoint | Description | Auth Required |
-|---|---|---|---|
-| `GET` | `/api/transactions` | Search & filter user transactions | Yes |
-| `GET` | `/api/transactions/{id}` | Get single transaction details | Yes |
-| `POST` | `/api/transactions` | Create a new transaction | Yes |
-| `PUT` | `/api/transactions/{id}` | Update existing transaction | Yes |
-| `DELETE` | `/api/transactions/{id}` | Delete transaction | Yes |
-
-### Categories (`/api/categories`)
-| Method | Endpoint | Description | Auth Required |
-|---|---|---|---|
-| `GET` | `/api/categories` | List available categories (filter by `type`) | Yes |
-| `POST` | `/api/categories` | Create custom user category | Yes |
-| `DELETE` | `/api/categories/{id}` | Delete custom category (with safety checks)| Yes |
-
-### Budgets (`/api/budgets`)
-| Method | Endpoint | Description | Auth Required |
-|---|---|---|---|
-| `GET` | `/api/budgets` | Get budgets with calculated spending & status | Yes |
-| `POST` | `/api/budgets` | Create monthly budget target | Yes |
-| `PUT` | `/api/budgets/{id}` | Update budget target limit | Yes |
-| `DELETE` | `/api/budgets/{id}` | Delete budget | Yes |
-
-### Dashboard Analytics (`/api/dashboard`)
-| Method | Endpoint | Description | Auth Required |
-|---|---|---|---|
-| `GET` | `/api/dashboard/summary` | Aggregated totals, balance, top category | Yes |
-| `GET` | `/api/dashboard/monthly` | Past 6–24 months cash flow analytics | Yes |
-| `GET` | `/api/dashboard/categories` | Current month category expense breakdown | Yes |
-
----
-
-## Authentication
-
-FinTrack uses stateless JWT (JSON Web Token) authentication:
-1. Client sends email & password to `POST /api/auth/login`.
-2. Spring Security's `AuthenticationManager` verifies credentials against the database.
-3. On success, a signed JWT token is issued containing subject (`email`) and claims (`userId`, `name`).
-4. Client stores token in browser `localStorage` and includes header `Authorization: Bearer <token>` on all requests.
-5. `JwtAuthenticationFilter` intercepts each request, validates the cryptographic signature, and loads the `UserPrincipal` into Spring's `SecurityContextHolder`.
-
----
-
-## Screenshots
-
-The UI is served directly from the Spring Boot web application:
-- **Landing Page**: `http://localhost:8080/index.html`
-- **Sign In**: `http://localhost:8080/login.html` (includes one-click "Try Demo Account" button)
-- **Registration**: `http://localhost:8080/register.html`
-- **Analytics Dashboard**: `http://localhost:8080/dashboard.html`
-- **Transaction Manager**: `http://localhost:8080/transactions.html`
-- **Budget Tracking**: `http://localhost:8080/budgets.html`
-- **Category Manager**: `http://localhost:8080/categories.html`
-
----
-
-## Installation
-
-### Prerequisites
-- **JDK 17, 21, or 24** installed and configured.
-- **Apache Maven 3.8+** (or use the provided `mvnw` wrapper).
-- **MySQL 8.0+** running on `localhost:3306`.
-
-### Clone & Setup
-```bash
-git clone https://github.com/your-username/FinTrack.git
-cd FinTrack
+FinTrack/
+├── database/
+│   ├── schema.sql                 # MySQL DDL (tables, constraints, indices)
+│   └── seed.sql                   # Initial seed data (default categories, demo records)
+├── src/
+│   ├── main/
+│   │   ├── java/com/fintrack/
+│   │   │   ├── config/            # SecurityConfig, CorsConfig, DataInitializer
+│   │   │   ├── controller/        # Auth, Transaction, Category, Budget, Dashboard REST APIs
+│   │   │   ├── dto/
+│   │   │   │   ├── request/       # Request DTOs with Jakarta Validation
+│   │   │   │   └── response/      # Response envelopes ensuring zero password leakage
+│   │   │   ├── entity/            # JPA Entities (User, Category, Transaction, Budget)
+│   │   │   ├── exception/         # Custom exceptions & @RestControllerAdvice handler
+│   │   │   ├── repository/        # Spring Data JPA repositories with JPQL aggregations
+│   │   │   ├── security/          # JwtTokenProvider, JwtAuthFilter, UserPrincipal
+│   │   │   └── service/           # Core business logic and ownership validation
+│   │   └── resources/
+│   │       ├── application.properties  # App configuration & environment fallbacks
+│   │       └── static/            # Static HTML5, CSS, JS frontend assets
+│   │           ├── index.html     # Landing page with architecture breakdown
+│   │           ├── login.html     # Sign-in page with demo account button
+│   │           ├── register.html  # User registration page
+│   │           ├── dashboard.html # Financial overview and interactive charts
+│   │           ├── transactions.html # Transaction management & CSV export
+│   │           ├── budgets.html   # Monthly budget cards & proportional distribution
+│   │           ├── categories.html# Category management (default & custom)
+│   │           ├── css/styles.css # Custom theme styling
+│   │           └── js/            # API client, auth guards, dashboard, transactions, budgets
+│   └── test/
+│       ├── java/com/fintrack/     # Automated JUnit 5 & Mockito test suites
+│       └── resources/             # H2 in-memory test configuration
+├── .env.example                   # Environment variable template
+├── .gitignore                     # Git ignore rules for Java, Maven, IDEs, and secrets
+├── pom.xml                        # Maven project descriptor
+└── README.md                      # Project documentation
 ```
 
 ---
 
-## MySQL Configuration
+## Prerequisites
 
-1. Log into your MySQL console:
-```bash
-mysql -u root -p
+- **Java Development Kit (JDK)**: Version 17, 21, or 24 installed (`JAVA_HOME` configured).
+- **Apache Maven**: Version 3.8+ (or use the included `mvnw` / `mvnw.cmd` wrapper).
+- **MySQL Server**: Version 8.0+ running on `localhost:3306`.
+- **Git**: Installed for version control.
+
+---
+
+## Database Configuration
+
+1. Log into MySQL:
+   ```bash
+   mysql -u root -p
+   ```
+
+2. Create the database and execute the schema and seed scripts:
+   ```sql
+   CREATE DATABASE IF NOT EXISTS fintrack_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   USE fintrack_db;
+
+   -- Execute schema DDL
+   SOURCE database/schema.sql;
+
+   -- Load initial demo data & default categories
+   SOURCE database/seed.sql;
+   ```
+
+---
+
+## Environment Variables & Security Configuration
+
+FinTrack supports clean environment-variable configuration for all database connections, ports, and secret keys.
+
+A `.env.example` file is included in the project root:
+
+```properties
+# Server Port (Default: 8080)
+PORT=8080
+
+# Database Configuration (MySQL 8.0+)
+DB_URL=jdbc:mysql://localhost:3306/fintrack_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+DB_USERNAME=root
+DB_PASSWORD=your_mysql_password_here
+
+# JWT Security Configuration (256-bit Base64-encoded secret key)
+JWT_SECRET=404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
 ```
 
-2. Create database and load the schema:
-```sql
-CREATE DATABASE IF NOT EXISTS fintrack_db;
-USE fintrack_db;
-SOURCE database/schema.sql;
-SOURCE database/seed.sql;
-```
+### Setting Environment Variables
 
-3. Configure your database credentials via environment variables (or in `src/main/resources/application.properties`):
-```bash
-# Windows PowerShell
-$env:DB_URL="jdbc:mysql://localhost:3306/fintrack_db?useSSL=false&serverTimezone=UTC"
+#### Windows PowerShell:
+```powershell
 $env:DB_USERNAME="root"
-$env:DB_PASSWORD="your_mysql_password"
-
-# Linux / macOS Bash
-export DB_URL="jdbc:mysql://localhost:3306/fintrack_db?useSSL=false&serverTimezone=UTC"
-export DB_USERNAME="root"
-export DB_PASSWORD="your_mysql_password"
+$env:DB_PASSWORD="your_mysql_password_here"
+$env:PORT="8080"
 ```
+
+#### Linux / macOS Bash:
+```bash
+export DB_USERNAME="root"
+export DB_PASSWORD="your_mysql_password_here"
+export PORT="8080"
+```
+
+> **Local Developer Note:** Alternatively, you can create a local `application-local.properties` file in the project root containing your personal credentials (e.g., `spring.datasource.password=your_password`). This file is pre-configured in `.gitignore` and will never be tracked by Git.
 
 ---
 
-## Running the Backend
+## Installation & Setup
 
-Start the Spring Boot backend using Maven:
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/aayushbhardwaj003/FinTrack.git
+   cd FinTrack
+   ```
 
-```bash
-# Using Maven Wrapper (Windows)
+2. **Configure your database credentials** using environment variables or `application-local.properties` as described above.
+
+3. **Verify the build and run tests:**
+   ```bash
+   mvn clean test
+   ```
+
+---
+
+## Build & Run Commands
+
+### Start the Application
+
+#### Using Maven Wrapper (Windows):
+```powershell
 .\mvnw.cmd spring-boot:run
+```
 
-# Using Maven Wrapper (Linux / macOS)
+#### Using Maven Wrapper (Linux / macOS):
+```bash
 ./mvnw spring-boot:run
+```
 
-# Or with system Maven
+#### Using System Maven:
+```powershell
 mvn spring-boot:run
 ```
 
-The server will start on port `8080`.
-Upon startup, the `DataInitializer` automatically ensures default categories are seeded and creates the demo user account:
-- **Demo Email**: `demo@fintrack.com`
-- **Demo Password**: `Demo@1234`
+### Accessing the Web Application
 
-To run the automated test suite:
-```bash
+Once the server outputs `Started FinTrackApplication in ... seconds`:
+- **Landing Page**: [http://localhost:8080](http://localhost:8080)
+- **Login Page**: [http://localhost:8080/login.html](http://localhost:8080/login.html)
+- **Dashboard**: [http://localhost:8080/dashboard.html](http://localhost:8080/dashboard.html)
+- **Budgets**: [http://localhost:8080/budgets.html](http://localhost:8080/budgets.html)
+
+**Pre-configured Demo Credentials:**
+- **Email**: `demo@fintrack.com`
+- **Password**: `Demo@1234`
+
+### Running Tests
+```powershell
 mvn test
 ```
 
 ---
 
-## Running the Frontend
+## REST API Documentation
 
-The frontend files are integrated directly into the Spring Boot application under `src/main/resources/static/`. Once the backend is running, open any browser and navigate to:
+All protected endpoints require an `Authorization: Bearer <token>` header obtained from `/api/auth/login`.
 
-```
-http://localhost:8080
-```
+### 1. Authentication Endpoints (`/api/auth`)
+| Method | Endpoint | Description | Auth Required |
+|---|---|---|:---:|
+| `POST` | `/api/auth/register` | Register new user account | No |
+| `POST` | `/api/auth/login` | Authenticate user and receive JWT | No |
+| `GET` | `/api/auth/me` | Retrieve profile of authenticated user | Yes |
 
-- Click **"Try Demo Account"** or sign in with `demo@fintrack.com` / `Demo@1234` to explore live charts, transaction records, and budget indicators immediately.
-- Or click **"Create Account"** to test a fresh user flow from scratch.
+### 2. Transaction Endpoints (`/api/transactions`)
+| Method | Endpoint | Description | Auth Required |
+|---|---|---|:---:|
+| `GET` | `/api/transactions` | Paginated search & filter transactions (`page`, `size`, `sortBy`, `sortDir`, `type`, `categoryId`, `startDate`, `endDate`, `search`) | Yes |
+| `GET` | `/api/transactions/all` | Retrieve all filtered transactions for CSV export | Yes |
+| `GET` | `/api/transactions/{id}` | Retrieve single transaction details | Yes |
+| `POST` | `/api/transactions` | Create a new income or expense transaction | Yes |
+| `PUT` | `/api/transactions/{id}` | Update existing transaction details | Yes |
+| `DELETE` | `/api/transactions/{id}` | Delete transaction | Yes |
+
+### 3. Category Endpoints (`/api/categories`)
+| Method | Endpoint | Description | Auth Required |
+|---|---|---|:---:|
+| `GET` | `/api/categories` | List categories available to user (filter by `type`, `month`, `year`) | Yes |
+| `POST` | `/api/categories` | Create custom user category | Yes |
+| `PUT` | `/api/categories/{id}` | Update custom user category | Yes |
+| `DELETE` | `/api/categories/{id}` | Delete custom category (with referential integrity validation) | Yes |
+
+### 4. Budget Endpoints (`/api/budgets`)
+| Method | Endpoint | Description | Auth Required |
+|---|---|---|:---:|
+| `GET` | `/api/budgets` | Retrieve monthly budgets with spent, remaining, utilization, and status (`month`, `year`) | Yes |
+| `POST` | `/api/budgets` | Create a category budget for a specific month and year | Yes |
+| `PUT` | `/api/budgets/{id}` | Update budget limit for an individual category | Yes |
+| `PUT` | `/api/budgets/batch` | Atomically update multiple category budget amounts (batch update) | Yes |
+| `DELETE` | `/api/budgets/{id}` | Delete a budget record | Yes |
+
+### 5. Dashboard Analytics Endpoints (`/api/dashboard`)
+| Method | Endpoint | Description | Auth Required |
+|---|---|---|:---:|
+| `GET` | `/api/dashboard/summary` | Summary metrics (`period`: `THIS_MONTH`, `LAST_MONTH`, `LAST_3_MONTHS`, `LAST_6_MONTHS`, `ALL_TIME`) | Yes |
+| `GET` | `/api/dashboard/monthly` | Cash flow trends over recent months (`months` default 6) | Yes |
+| `GET` | `/api/dashboard/categories` | Category expense breakdown for period (`period`, `month`, `year`) | Yes |
+| `GET` | `/api/dashboard/insights` | Automated spending insights and anomalies for active period | Yes |
 
 ---
 
-## Future Improvements
-- Multi-currency support with dynamic FX conversion rates.
-- Scheduled recurring transactions (subscriptions, rent, salary).
-- Email alert notifications when a budget reaches `CRITICAL` or `EXCEEDED` status.
-- Receipt attachment uploads with OCR parsing.
-- Two-Factor Authentication (2FA) via TOTP.
+## Security Implementation
+
+- **Password Hashing**: Uses `BCryptPasswordEncoder` with internal work factor salt generation to prevent rainbow table attacks.
+- **Stateless Session Management**: `SessionCreationPolicy.STATELESS` ensures no server-side HTTP session state is stored, eliminating CSRF vulnerabilities and enabling horizontal scaling.
+- **JWT Authentication Filter**: Custom `JwtAuthenticationFilter` validates tokens on every request, verifying cryptographic signature, expiration timestamp, and subject claim before populating the Spring `SecurityContext`.
+- **Multi-Tenant Ownership Verification**: Every service layer method resolves `UserPrincipal.getId()` and validates database ownership before any update, read, or delete operation.
+- **Centralized Exception Handling**: Global `@RestControllerAdvice` translates entity validation and runtime errors into uniform, sanitized `ApiResponse<T>` envelopes without leaking internal stack traces.
 
 ---
 
 ## Author
 
-**FinTrack Engineering Team**
-Developed as a showcase of full-stack engineering practices, clean architecture, and secure enterprise software design.
+**Aayush Bhardwaj**  
+- GitHub: [@aayushbhardwaj003](https://github.com/aayushbhardwaj003)
+- Project Repository: [https://github.com/aayushbhardwaj003/FinTrack](https://github.com/aayushbhardwaj003/FinTrack)

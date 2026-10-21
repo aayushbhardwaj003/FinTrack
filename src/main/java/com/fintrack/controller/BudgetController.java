@@ -43,10 +43,18 @@ public class BudgetController {
         );
     }
 
+    @PutMapping("/batch")
+    public ResponseEntity<ApiResponse<List<BudgetResponse>>> updateBudgetsBatch(
+            @Valid @RequestBody List<com.fintrack.dto.request.BudgetBatchUpdateRequest> requests,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        List<BudgetResponse> updated = budgetService.updateBudgetsBatch(principal.getId(), requests);
+        return ResponseEntity.ok(ApiResponse.success("Monthly budgets updated successfully", updated));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<BudgetResponse>> updateBudget(
             @PathVariable Long id,
-            @Valid @RequestBody BudgetRequest request,
+            @Valid @RequestBody com.fintrack.dto.request.BudgetUpdateRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
         BudgetResponse updated = budgetService.updateBudget(principal.getId(), id, request);
         return ResponseEntity.ok(ApiResponse.success("Budget updated successfully", updated));

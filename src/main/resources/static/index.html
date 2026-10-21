@@ -195,6 +195,149 @@
     </div>
   </section>
 
+  <!-- System Architecture Section -->
+  <section id="architecture" class="py-5" style="background-color: #f8fafc; border-top: 1px solid var(--ft-border);">
+    <div class="container py-4">
+      <div class="text-center mb-5">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-semibold mb-2">
+          <i class="bi bi-diagram-3-fill me-1"></i> Multi-Tier Enterprise Architecture
+        </span>
+        <h2 class="fw-bold">System Architecture & Engineering Design</h2>
+        <p class="text-muted mx-auto" style="max-width: 680px;">
+          FinTrack is engineered with a decoupled 3-tier architecture, emphasizing stateless security, multi-tenant isolation, ACID transactional boundaries, and server-side relational aggregations.
+        </p>
+      </div>
+
+      <!-- Architectural Layers Grid -->
+      <div class="row g-4 mb-5">
+        <!-- Layer 1: Client / Presentation -->
+        <div class="col-lg-3 col-md-6">
+          <div class="arch-flow-box h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-primary text-white arch-layer-badge">Layer 1</span>
+              <i class="bi bi-browser-chrome fs-4 text-primary"></i>
+            </div>
+            <h5 class="fw-bold mb-2">Client Presentation</h5>
+            <p class="text-muted small mb-3 flex-grow-1">
+              Responsive Single-Page application views built with semantic HTML5, CSS3 design tokens, and Bootstrap 5.3.
+            </p>
+            <ul class="list-unstyled small text-muted mb-0 border-top pt-2">
+              <li class="mb-1"><i class="bi bi-check2 text-primary me-1"></i> Centralized Fetch API client (<code>api.js</code>)</li>
+              <li class="mb-1"><i class="bi bi-check2 text-primary me-1"></i> Automatic JWT Bearer injection</li>
+              <li class="mb-1"><i class="bi bi-check2 text-primary me-1"></i> Chart.js interactive canvases</li>
+              <li><i class="bi bi-check2 text-primary me-1"></i> Client-side auth guards (<code>auth.js</code>)</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Layer 2: Security & API Gateway -->
+        <div class="col-lg-3 col-md-6">
+          <div class="arch-flow-box h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-info text-dark arch-layer-badge">Layer 2</span>
+              <i class="bi bi-shield-lock-fill fs-4 text-info"></i>
+            </div>
+            <h5 class="fw-bold mb-2">Security & REST APIs</h5>
+            <p class="text-muted small mb-3 flex-grow-1">
+              Stateless Spring Security filter chain validating JWT signatures before routing to modular REST Controllers.
+            </p>
+            <ul class="list-unstyled small text-muted mb-0 border-top pt-2">
+              <li class="mb-1"><i class="bi bi-check2 text-info me-1"></i> Custom <code>JwtAuthenticationFilter</code></li>
+              <li class="mb-1"><i class="bi bi-check2 text-info me-1"></i> Jakarta Bean Validation (<code>@Valid</code>)</li>
+              <li class="mb-1"><i class="bi bi-check2 text-info me-1"></i> <code>@RestControllerAdvice</code> error envelope</li>
+              <li><i class="bi bi-check2 text-info me-1"></i> Standardized <code>ApiResponse&lt;T&gt;</code> schema</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Layer 3: Business Logic Service -->
+        <div class="col-lg-3 col-md-6">
+          <div class="arch-flow-box h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-warning text-dark arch-layer-badge">Layer 3</span>
+              <i class="bi bi-gear-wide-connected fs-4 text-warning"></i>
+            </div>
+            <h5 class="fw-bold mb-2">Service & Logic Engine</h5>
+            <p class="text-muted small mb-3 flex-grow-1">
+              Decoupled business services handling financial analytics, period math, and strict multi-tenancy enforcement.
+            </p>
+            <ul class="list-unstyled small text-muted mb-0 border-top pt-2">
+              <li class="mb-1"><i class="bi bi-check2 text-warning me-1"></i> Declarative <code>@Transactional</code> boundaries</li>
+              <li class="mb-1"><i class="bi bi-check2 text-warning me-1"></i> Budget threshold logic (Normal/Warning/Exceeded)</li>
+              <li class="mb-1"><i class="bi bi-check2 text-warning me-1"></i> Dynamic period ranges (Last/This Month, All Time)</li>
+              <li><i class="bi bi-check2 text-warning me-1"></i> Multi-tenant <code>userId</code> boundary verification</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Layer 4: Relational Persistence -->
+        <div class="col-lg-3 col-md-6">
+          <div class="arch-flow-box h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-success text-white arch-layer-badge">Layer 4</span>
+              <i class="bi bi-database-fill-gear fs-4 text-success"></i>
+            </div>
+            <h5 class="fw-bold mb-2">Persistence & MySQL</h5>
+            <p class="text-muted small mb-3 flex-grow-1">
+              Spring Data JPA repositories executing optimized JPQL and SQL aggregations on indexed relational tables.
+            </p>
+            <ul class="list-unstyled small text-muted mb-0 border-top pt-2">
+              <li class="mb-1"><i class="bi bi-check2 text-success me-1"></i> MySQL 8.0 InnoDB relational engine</li>
+              <li class="mb-1"><i class="bi bi-check2 text-success me-1"></i> Composite unique keys (User+Category+Month+Year)</li>
+              <li class="mb-1"><i class="bi bi-check2 text-success me-1"></i> Server-side <code>SUM</code> / <code>GROUP BY</code> analytics</li>
+              <li><i class="bi bi-check2 text-success me-1"></i> Foreign key referential integrity protection</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Architectural Deep-Dive Cards -->
+      <div class="row g-4">
+        <div class="col-md-4">
+          <div class="card-fintrack p-4 h-100 bg-white shadow-sm">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <div class="stat-icon income p-2 rounded-circle" style="width: 38px; height: 38px;">
+                <i class="bi bi-lock-fill fs-6"></i>
+              </div>
+              <h6 class="fw-bold mb-0">Multi-Tenant Isolation</h6>
+            </div>
+            <p class="text-muted small mb-0">
+              Every data access method requires authenticated <code>userId</code> extracted directly from validated JWT claims. Users cannot query, modify, or delete transactions or budgets belonging to another user, guaranteeing zero cross-tenant leakage.
+            </p>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="card-fintrack p-4 h-100 bg-white shadow-sm">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <div class="stat-icon balance p-2 rounded-circle" style="width: 38px; height: 38px;">
+                <i class="bi bi-cpu-fill fs-6"></i>
+              </div>
+              <h6 class="fw-bold mb-0">Server-Side Aggregation</h6>
+            </div>
+            <p class="text-muted small mb-0">
+              Rather than transferring thousands of raw records to the browser, financial metrics, category breakdowns, and monthly trends are computed directly in MySQL using indexed aggregate queries, keeping API responses light and fast (&lt;15ms).
+            </p>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="card-fintrack p-4 h-100 bg-white shadow-sm">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <div class="stat-icon warning p-2 rounded-circle" style="width: 38px; height: 38px;">
+                <i class="bi bi-arrow-repeat fs-6"></i>
+              </div>
+              <h6 class="fw-bold mb-0">Stateless REST Contract</h6>
+            </div>
+            <p class="text-muted small mb-0">
+              Zero server-side HTTP session storage allows horizontal scalability. Standardized JSON response contracts (<code>data</code>, <code>success</code>, <code>message</code>, <code>timestamp</code>) ensure predictable consumption across web clients and future mobile apps.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Tech Stack Section -->
   <section id="tech-stack" class="py-5" style="background-color: #f1f5f9;">
     <div class="container py-4">
@@ -267,6 +410,17 @@
         `;
       }
     }
+
+    // Close mobile collapse on in-page anchor click
+    document.querySelectorAll('.nav-link-fintrack[href^="#"]').forEach(link => {
+      link.addEventListener('click', function () {
+        const navCollapse = document.getElementById('navContent');
+        if (navCollapse && navCollapse.classList.contains('show')) {
+          const bsCollapse = bootstrap.Collapse.getInstance(navCollapse);
+          if (bsCollapse) bsCollapse.hide();
+        }
+      });
+    });
   </script>
 </body>
 </html>

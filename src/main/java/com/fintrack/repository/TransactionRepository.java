@@ -53,6 +53,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             @Param("endDate") LocalDate endDate
     );
 
+    @Query("SELECT c.id, c.name, COALESCE(SUM(t.amount), 0) " +
+           "FROM Transaction t JOIN t.category c " +
+           "WHERE t.user.id = :userId AND t.type = 'EXPENSE' " +
+           "GROUP BY c.id, c.name " +
+           "ORDER BY SUM(t.amount) DESC")
+    List<Object[]> findCategorySpendingByUserId(@Param("userId") Long userId);
+
     @Query("SELECT YEAR(t.transactionDate), MONTH(t.transactionDate), t.type, COALESCE(SUM(t.amount), 0) " +
            "FROM Transaction t " +
            "WHERE t.user.id = :userId AND t.transactionDate BETWEEN :startDate AND :endDate " +
