@@ -23,6 +23,7 @@ Designed to demonstrate real-world full-stack software development practices, Fi
 - [Installation & Setup](#installation--setup)
 - [Build & Run Commands](#build--run-commands)
 - [REST API Documentation](#rest-api-documentation)
+- [Pre-Seeded Historical Demo Dataset](#pre-seeded-historical-demo-dataset)
 - [Security Implementation](#security-implementation)
 - [Author](#author)
 
@@ -341,6 +342,32 @@ All protected endpoints require an `Authorization: Bearer <token>` header obtain
 | `GET` | `/api/dashboard/monthly` | Cash flow trends over recent months (`months` default 6) | Yes |
 | `GET` | `/api/dashboard/categories` | Category expense breakdown for period (`period`, `month`, `year`) | Yes |
 | `GET` | `/api/dashboard/insights` | Automated spending insights and anomalies for active period | Yes |
+
+---
+
+## Pre-Seeded Historical Demo Dataset
+
+FinTrack includes an 11-month historical demo dataset spanning **January 2026 through November 2026** for the demo user (`demo@fintrack.com` / `Demo@1234`). This pre-seeded dataset allows recruiters, interviewers, and evaluators to immediately test and experience all financial reporting capabilities without having to manually enter months of historical data:
+
+| Year-Month | Transactions | Total Volume | Monthly Highlights |
+|:---:|:---:|:---:|:---|
+| **2026-11** | 9 | ₹1,29,050.00 | Monthly Salary, Consulting Project, Wireless Headphones, Winter Utilities |
+| **2026-10** | 9 | ₹1,58,900.00 | Monthly Salary, Q3 Bonus, Festival Flight Tickets, Ethnic Wear, Sweets |
+| **2026-09** | 11 | ₹1,34,150.00 | Monthly Salary, Freelance API, Ergonomic Chair, Olive Bistro, Dental |
+| **2026-08** | 7 | ₹1,17,500.00 | Monthly Salary, Consulting & Code Review, Groceries, Metro Recharge |
+| **2026-07** | 6 | ₹1,05,000.00 | Monthly Salary, Quarterly Interest, Intercity Train, Cloud Cert Course |
+| **2026-06** | 8 | ₹1,24,000.00 | Monthly Salary, Architecture Consulting, AC Service, Summer Getaway |
+| **2026-05** | 8 | ₹1,21,400.00 | Monthly Salary, UI/UX Sprint, Smart Watch, Tech Guides, Fiber Internet |
+| **2026-04** | 8 | ₹1,09,400.00 | Monthly Salary, Q1 Dividends, Running Shoes, Health Screening |
+| **2026-03** | 9 | ₹1,37,000.00 | Monthly Salary, Tax Refund, Kubernetes Mastery, Home Office Lighting |
+| **2026-02** | 8 | ₹1,18,500.00 | Monthly Salary, Migration Consulting, Valentine Dinner, Gift Watch |
+| **2026-01** | 10 | ₹1,47,300.00 | Monthly Salary, New Year Bonus, Annual Gym Membership, Winter Wear |
+
+**Ready to Test Immediately:**
+- **Dashboard Multi-Period Filter**: Seamlessly switch between `This Month`, `Last Month`, `Last 3 Months`, `Last 6 Months`, and `All Time` to view real-time recalculations.
+- **Monthly Cash Flow Trend**: View the complete multi-month grouped bar chart showing cash flow fluctuations and savings margins.
+- **Category Expense Breakdown**: View dynamic doughnut distributions across standard expense categories.
+- **Budget Threshold Alerts**: Test threshold transitions across `NORMAL`, `WARNING`, `CRITICAL`, and `EXCEEDED` statuses with live progress bars.
 
 ---
 
